@@ -184,15 +184,6 @@ function itemCardHtml(item) {
     '<div class="item-meta">' + meta.join('') + '</div></div>' +
     '<span class="item-chev">›</span></button>';
 }
-function legendHtml() {
-  const legend = server.legend || [];
-  let h = '<div class="legend-title"><span>图例类别</span><small>颜色在创建规划时选择</small></div><div class="legend-row">';
-  h += legend.map(function (e) { return '<span class="legend-chip">' + legendBadgeHtml(e) + '<span>' + esc(e.name) + '</span></span>'; }).join('');
-  h += '</div>';
-  if (isAdmin()) h += '<div class="legend-admin-line"><button type="button" class="legend-edit-btn" data-action="legend-edit">✎ 编辑图例名称</button><span>颜色固定；改名后全站同步。</span></div>';
-  else { const pl = legendEntry('planning'), co = legendEntry('construction'); h += '<p class="legend-note">白色 = ' + esc(pl.name) + '，红色 = ' + esc(co.name) + '。创建建筑/道路时会让你选图例类别。</p>'; }
-  return h;
-}
 function tabBtnHtml(value, label, count) {
   return '<button type="button" class="side-tab' + (activeTab === value ? ' is-active' : '') + '" data-tab="' + value + '">' + label + ' <span class="tab-n">' + count + '</span></button>';
 }
@@ -243,7 +234,6 @@ function renderList() {
     html += '<div class="side-tabs">' + tabBtnHtml('all', '规划总览', server.items.length) + tabBtnHtml('mine', '我的提交', myCount()) + '</div>';
     html += '<p class="side-desc">' + (activeTab === 'mine' ? '你提交过的规划，以及对应的审批 / 验收进度。驳回后可修改并重新提交。' : '地图上现有的规划（包含你自己的待审批申请）。点左侧「规划建筑」工具，用图钉提交新建筑规划。') + '</p>';
   }
-  html += legendHtml();
   if (items.length === 0) {
     html += '<div class="empty-note"><h3>' + (admin ? (activeTab === 'queue' ? '暂时没有待处理的申请' : '还没有任何事项') : (activeTab === 'mine' ? '你还没有提交过规划' : '地图上还没有公开的规划')) + '</h3>' +
       (admin ? (activeTab === 'queue' ? '普通用户提交规划或申请验收后，会出现在这里。' : '在「账号」里开一个普通用户账号，让他提交第一份规划吧。') :
@@ -403,8 +393,18 @@ function renderSidebar() {
 }
 
 /* ————————————————————— 用户信息 ————————————————————— */
+function renderTopLegend() {
+  const el = byId('topLegend'); if (!el) return;
+  const legend = server.legend || [];
+  let h = legend.map(function (e) {
+    return '<span class="top-legend-item" title="' + esc(e.name) + '">' + legendBadgeHtml(e) + '<span class="top-legend-label">' + esc(e.name) + '</span></span>';
+  }).join('');
+  if (isAdmin()) h += '<button type="button" class="top-legend-edit" id="btnLegendEdit" title="编辑图例名称" aria-label="编辑图例名称">✎</button>';
+  el.innerHTML = h;
+}
 function renderUserChrome() {
   const u = server.me; if (!u) return;
+  renderTopLegend();
   byId('userAvatar').textContent = firstChar(u.displayName);
   byId('userDisplay').textContent = u.displayName;
   byId('userHandle').textContent = '@' + u.username;
@@ -2139,6 +2139,10 @@ function bindAppEvents() {
   byId('btnBaseMap').addEventListener('click', function () { this.blur(); openBaseMapDialog(); });
   byId('btnUndo').addEventListener('click', function () { this.blur(); undoLast(); });
   byId('btnRedo').addEventListener('click', function () { this.blur(); redoLast(); });
+  byId('topLegend').addEventListener('click', function (e) {
+    const b = e.target.closest ? e.target.closest('#btnLegendEdit') : null;
+    if (b) { e.preventDefault(); openLegendDialog(); }
+  });
   byId('btnGrid').addEventListener('click', function () { toggleGrid(); this.blur(); });
   byId('btnTilt').addEventListener('click', function () { toggleTilt(); this.blur(); });
   byId('btnZoomIn').addEventListener('click', function () { zoomCenter(1.22); this.blur(); });
