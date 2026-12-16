@@ -324,6 +324,7 @@ function historyLabel(ev) {
     case 'acceptance_fail': return '验收未通过，退回建设中';
     case 'admin_set_status': return '管理员直接设为「' + ((STATUS[ev.to] && STATUS[ev.to].label) || ev.to || '—') + '」';
     case 'import': return '从旧工程 JSON 导入';
+    case 'resize': return '调整了区域大小';
     case 'image_upload': return '上传了建筑情况图片';
     case 'image_remove': return '移除了建筑情况图片';
     default: return ev.action || '更新';
@@ -507,7 +508,7 @@ function renderUserChrome() {
 
 function applyServerState(st, opts) {
   opts = opts || {};
-  if (moveDrag || areaDraft) return;
+  if (moveDrag || areaDraft || zoneResizeDrag) return;
   server = st;
   usersById = new Map(st.users.map(function (u) { return [u.id, u]; }));
   if (selectedId && !st.items.some(function (i) { return i.id === selectedId; })) selectedId = null;
@@ -528,7 +529,7 @@ let annotationCanvas = null, annotationCtx = null, annotationTexture = null, ann
 let gridCanvas = null, gridCtx = null, gridTexture = null, gridMesh = null;
 let raycaster = null, groundPlane = null, rayHit = null, camNdc = null;
 let overlayDirty = true, rafId = 0, mapInitialized = false, mapInitPromise = null;
-let panDrag = null, moveDrag = null, areaDraft = null;
+let panDrag = null, moveDrag = null, areaDraft = null, zoneResizeDrag = null;
 const measureCtx = document.createElement('canvas').getContext('2d');
 const BUILD = { padX: 24, padTop: 15, topRowH: 26, topGap: 5, nameLH: 41, nameGap: 4, useLH: 32, padBottom: 16, maxText: 292 };
 const TOOL_META = {
@@ -648,7 +649,7 @@ function updateOptionsBar() {
   const t = byId('optTitle'), h = byId('optHint');
   if (t) t.textContent = meta.title;
   let hint = meta.hint;
-  if (currentTool === 'select' && isAdmin()) hint = '点击图钉、道路或区域查看详情 · 拖动可移动位置';
+  if (currentTool === 'select' && isAdmin()) hint = selectedResizableZone() ? '区域已选中：拖动四角或边中点调整大小，拖动内部移动位置 · Ctrl+Z 可撤销' : '点击图钉、道路或区域查看详情 · 拖动可移动位置';
   if (currentTool === 'building' && !isAdmin()) hint = '在地图上按住鼠标从一角拖到另一角，圈出大概位置；松开后填写名称并选择想成为的建筑类别';
   if (areaDraft) hint = '正在圈选大概位置：松开鼠标确认范围 · Esc 取消';
   if (currentTool === 'measure') {
@@ -683,10 +684,15 @@ function updateCoords(p) {
 function updateCursor(p) {
   const cv = byId('gl'); if (!cv) return;
   let c = 'default';
-  if (spaceDown || (panDrag && panDrag.kind === 'pan') || moveDrag) c = 'grabbing';
+  if (zoneResizeDrag) c = zoneResizeCursor(zoneResizeDrag.handle);
+  else if (spaceDown || (panDrag && panDrag.kind === 'pan') || moveDrag) c = 'grabbing';
   else if (currentTool === 'pan') c = 'grab';
   else if (currentTool === 'building' || currentTool === 'measure' || (currentTool === 'road' && isAdmin()) || (currentTool === 'zone' && isAdmin())) c = 'crosshair';
-  else if (currentTool === 'select') c = (p && hitTestBuildingPhoto(p.x, p.y)) ? 'pointer' : ((p && hitTestAll(p.x, p.y)) ? (isAdmin() ? 'move' : 'pointer') : 'grab');
+  else if (currentTool === 'select') {
+    const zh = p ? zoneResizeHandleAt(p) : '';
+    if (zh) c = zoneResizeCursor(zh);
+    else c = (p && hitTestBuildingPhoto(p.x, p.y)) ? 'pointer' : ((p && hitTestAll(p.x, p.y)) ? (isAdmin() ? 'move' : 'pointer') : 'grab');
+  }
   cv.style.cursor = c;
 }
 
@@ -1179,6 +1185,50 @@ function drawZone(ctx, item) {
   ctx.restore();
 }
 
+const ZONE_HANDLE_ORDER = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
+function zoneBounds(points) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (let i = 0; i < points.length; i++) { const q = points[i]; if (!q) continue; const x = Number(q[0]), y = Number(q[1]); if (!Number.isFinite(x) || !Number.isFinite(y)) continue; minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+  return { minX: minX, minY: minY, maxX: maxX, maxY: maxY, w: maxX - minX, h: maxY - minY };
+}
+function zoneResizeHandles(item) {
+  const b = zoneBounds(item.points); const cx = (b.minX + b.maxX) / 2, cy = (b.minY + b.maxY) / 2;
+  return { bbox: b, nw: [b.minX, b.minY], n: [cx, b.minY], ne: [b.maxX, b.minY], e: [b.maxX, cy], se: [b.maxX, b.maxY], s: [cx, b.maxY], sw: [b.minX, b.maxY], w: [b.minX, cy] };
+}
+function selectedResizableZone() {
+  if (!isAdmin() || !selectedId) return null;
+  const it = itemById(selectedId);
+  return it && it.type === 'zone' && it.points && it.points.length >= 3 ? it : null;
+}
+function zoneResizeHandleAt(p) {
+  const it = selectedResizableZone(); if (!it || !p) return '';
+  const hs = zoneResizeHandles(it); const r = Math.max(8, 13 / Math.max(0.08, view.scale));
+  let best = '', bestD = Infinity;
+  for (let i = 0; i < ZONE_HANDLE_ORDER.length; i++) { const k = ZONE_HANDLE_ORDER[i]; const h = hs[k]; const d = Math.hypot(p.x - h[0], p.y - h[1]); if (d <= r && d < bestD) { best = k; bestD = d; } }
+  return best;
+}
+function zoneResizeCursor(handle) {
+  if (handle === 'nw' || handle === 'se') return 'nwse-resize';
+  if (handle === 'ne' || handle === 'sw') return 'nesw-resize';
+  if (handle === 'n' || handle === 's') return 'ns-resize';
+  if (handle === 'e' || handle === 'w') return 'ew-resize';
+  return 'default';
+}
+function drawZoneResizeHandles(ctx, item) {
+  const hs = zoneResizeHandles(item), b = hs.bbox; if (!(b.w > 0) || !(b.h > 0)) return;
+  const inv = 1 / Math.max(0.08, view.scale);
+  ctx.save();
+  ctx.setLineDash([7, 6]); ctx.strokeStyle = 'rgba(255,224,148,.58)'; ctx.lineWidth = Math.max(1.4, 1.5 * inv);
+  ctx.strokeRect(b.minX, b.minY, b.w, b.h); ctx.setLineDash([]);
+  for (let i = 0; i < ZONE_HANDLE_ORDER.length; i++) {
+    const k = ZONE_HANDLE_ORDER[i], h = hs[k]; const corner = k.length === 2;
+    const r = corner ? Math.max(5.2, 6.6 * inv) : Math.max(4.2, 5.4 * inv);
+    ctx.beginPath(); ctx.arc(h[0], h[1], r, 0, Math.PI * 2);
+    ctx.fillStyle = corner ? '#ffd16e' : '#fff3d4'; ctx.fill();
+    ctx.strokeStyle = 'rgba(20,30,24,.95)'; ctx.lineWidth = Math.max(1.6, 2.1 * inv); ctx.stroke();
+  }
+  ctx.restore();
+}
 function drawOverlay(ctx) {
   for (let i = 0; i < server.items.length; i++) {
     const it = server.items[i];
@@ -1208,6 +1258,7 @@ function drawOverlay(ctx) {
         tracePolyline(ctx, sel.points); ctx.closePath();
         ctx.setLineDash([12, 8]); ctx.lineJoin = 'round';
         ctx.strokeStyle = 'rgba(255,240,193,.92)'; ctx.lineWidth = 3.6; ctx.stroke(); ctx.setLineDash([]);
+        if (isAdmin()) drawZoneResizeHandles(ctx, sel);
       } else {
         tracePolyline(ctx, sel.points);
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -2156,6 +2207,49 @@ function beginMove(e, item, p) {
   };
   try { byId('gl').setPointerCapture(e.pointerId); } catch (err) {}
 }
+function beginZoneResize(e, handle, p) {
+  const item = selectedResizableZone(); if (!item) return;
+  const b = zoneBounds(item.points);
+  zoneResizeDrag = { itemId: item.id, handle: handle, pointerId: e.pointerId, startMap: { x: p.x, y: p.y }, originPoints: item.points.map(function (q) { return [q[0], q[1]]; }), bbox: { minX: b.minX, minY: b.minY, maxX: b.maxX, maxY: b.maxY }, moved: false };
+  try { byId('gl').setPointerCapture(e.pointerId); } catch (err) {}
+  updateCursor(p);
+}
+function updateZoneResizeDrag(e, p) {
+  if (!zoneResizeDrag) return;
+  const rd = zoneResizeDrag; const item = itemById(rd.itemId); if (!item || item.type !== 'zone') return;
+  if (!rd.moved) { if (Math.hypot((p.x - rd.startMap.x) * view.scale, (p.y - rd.startMap.y) * view.scale) < 3) return; rd.moved = true; }
+  const b = rd.bbox, minSize = 16; let minX = b.minX, minY = b.minY, maxX = b.maxX, maxY = b.maxY;
+  const dx = p.x - rd.startMap.x, dy = p.y - rd.startMap.y, h = rd.handle;
+  if (h.indexOf('w') >= 0) minX = clamp(b.minX + dx, 0, maxX - minSize);
+  if (h.indexOf('e') >= 0) maxX = clamp(b.maxX + dx, minX + minSize, MAP_W);
+  if (h.indexOf('n') >= 0) minY = clamp(b.minY + dy, 0, maxY - minSize);
+  if (h.indexOf('s') >= 0) maxY = clamp(b.maxY + dy, minY + minSize, MAP_H);
+  const bw = Math.max(1, b.maxX - b.minX), bh = Math.max(1, b.maxY - b.minY);
+  const sx = (maxX - minX) / bw, sy = (maxY - minY) / bh;
+  item.points = rd.originPoints.map(function (q) { return [Math.round((minX + (q[0] - b.minX) * sx) * 10) / 10, Math.round((minY + (q[1] - b.minY) * sy) * 10) / 10]; });
+  scheduleOverlay();
+}
+function restoreZoneResizeOrigin(rd) {
+  const item = itemById(rd.itemId); if (!item) return;
+  item.points = rd.originPoints.map(function (q) { return [q[0], q[1]]; });
+  scheduleOverlay();
+}
+async function persistZoneResize(rd) {
+  const item = itemById(rd.itemId); if (!item) return;
+  const beforePts = rd.originPoints.map(function (q) { return [q[0], q[1]]; });
+  const afterPts = item.points.map(function (q) { return [q[0], q[1]]; });
+  try {
+    const st = await api('/items/' + encodeURIComponent(item.id), { method: 'PATCH', body: { points: afterPts, resize: true } });
+    applyServerState(st);
+    const resized = itemById(rd.itemId) || item;
+    pushUndo(makeMoveUndoCommand(rd.itemId, itemUndoLabel(resized), { points: beforePts }, { points: afterPts }));
+    showToast('已调整区域大小：' + ((resized.name && resized.name.trim()) || ('未命名' + TYPE_LABEL.zone)) + '（Ctrl+Z 可撤销）');
+  } catch (err) {
+    restoreZoneResizeOrigin(rd);
+    renderSidebar();
+    handleApiError(err);
+  }
+}
 function updateMoveDrag(e, p) {
   if (!moveDrag) return;
   if (!moveDrag.moved) {
@@ -2212,6 +2306,8 @@ function onPointerDown(e) {
   currentHoverMap = p; updateCoords(p);
   if (currentTool === 'select') {
     if (e.cancelable) e.preventDefault();
+    const zHandle = zoneResizeHandleAt(p);
+    if (zHandle) { beginZoneResize(e, zHandle, p); return; }
     const photoHit = hitTestBuildingPhoto(p.x, p.y);
     if (photoHit) { openImageViewer(photoHit); return; }
     const hit = hitTestAll(p.x, p.y);
@@ -2268,6 +2364,10 @@ function onPointerMove(e) {
     areaDraft.curX = clamp(p.x, 0, MAP_W); areaDraft.curY = clamp(p.y, 0, MAP_H);
     updateCoords(p); scheduleOverlay(); updateCursor(p); return;
   }
+  if (zoneResizeDrag) {
+    updateZoneResizeDrag(e, p); updateCoords(p); updateCursor(p);
+    return;
+  }
   if (moveDrag) {
     updateMoveDrag(e, p); updateCoords(p); updateCursor(p);
     return;
@@ -2305,6 +2405,13 @@ function onPointerUp(e) {
     openItemDialog({ mode: 'create', type: 'building', x: Math.round(cx * 10) / 10, y: Math.round(cy * 10) / 10, range: { rx: Math.round(rx), ry: Math.round(ry) } });
     return;
   }
+  if (zoneResizeDrag) {
+    const rd = zoneResizeDrag; zoneResizeDrag = null;
+    try { byId('gl').releasePointerCapture(rd.pointerId); } catch (err) {}
+    updateCursor(currentHoverMap);
+    if (rd.moved) persistZoneResize(rd);
+    return;
+  }
   if (moveDrag) {
     const md = moveDrag; moveDrag = null;
     try { byId('gl').releasePointerCapture(md.pointerId); } catch (err) {}
@@ -2317,6 +2424,12 @@ function onPointerUp(e) {
   panDrag = null; updateCursor(currentHoverMap);
 }
 function onPointerCancel(e) {
+  if (zoneResizeDrag) {
+    const rd = zoneResizeDrag; zoneResizeDrag = null;
+    try { byId('gl').releasePointerCapture(rd.pointerId); } catch (err) {}
+    restoreZoneResizeOrigin(rd); renderSidebar(); updateCursor(currentHoverMap);
+    return;
+  }
   if (areaDraft) {
     const ad = areaDraft; areaDraft = null;
     try { byId('gl').releasePointerCapture(ad.pointerId); } catch (err) {}
@@ -2335,7 +2448,7 @@ function onPointerCancel(e) {
   panDrag = null; updateCursor(currentHoverMap);
 }
 function onPointerLeave() {
-  if (panDrag || moveDrag || areaDraft) return;
+  if (panDrag || moveDrag || areaDraft || zoneResizeDrag) return;
   currentHoverMap = null; updateCoords(null);
   if (roadDraft) { roadDraft.hover = null; scheduleOverlay(); }
   updateCursor(null);
@@ -2356,6 +2469,11 @@ function onKeyDown(e) {
   const key = (e.key || '').toLowerCase();
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (key === 'escape') {
+    if (zoneResizeDrag) {
+      const rd = zoneResizeDrag; zoneResizeDrag = null;
+      try { byId('gl').releasePointerCapture(rd.pointerId); } catch (err) {}
+      restoreZoneResizeOrigin(rd); updateCursor(currentHoverMap); return;
+    }
     if (measureDraft || measureResult) {
       measureDraft = null; measureResult = null; updateOptionsBar(); scheduleOverlay(); updateCursor(currentHoverMap); return;
     }
@@ -2428,7 +2546,7 @@ function expireSession(message) {
   stopPolling();
   document.querySelectorAll('dialog[open]').forEach(function (d) { try { d.close(); } catch (err) {} });
   server = { rev: -1, me: null, users: [], items: [] }; usersById = new Map();
-  selectedId = null; roadDraft = null; areaDraft = null; measureDraft = null; measureResult = null; currentTool = 'select'; panDrag = null; moveDrag = null; spaceDown = false;
+  selectedId = null; roadDraft = null; areaDraft = null; measureDraft = null; measureResult = null; currentTool = 'select'; panDrag = null; moveDrag = null; zoneResizeDrag = null; spaceDown = false;
   document.body.classList.remove('is-admin');
   scheduleOverlay(); updateCursor(null);
   showAuth(message || '登录已过期，请重新登录。');
@@ -2436,7 +2554,7 @@ function expireSession(message) {
 async function enterApp(st, resetTab) {
   byId('authView').hidden = true; byId('appView').hidden = false;
   if (resetTab) {
-    selectedId = null; roadDraft = null; areaDraft = null; measureDraft = null; measureResult = null; currentTool = 'select';
+    selectedId = null; roadDraft = null; areaDraft = null; zoneResizeDrag = null; measureDraft = null; measureResult = null; currentTool = 'select';
     activeTab = st.me.role === 'admin' ? 'queue' : 'all';
     clearUndoHistory();
   }
@@ -2467,7 +2585,7 @@ async function doLogout() {
   try { await api('/logout', { method: 'POST' }); } catch (err) {}
   stopPolling();
   server = { rev: -1, me: null, users: [], items: [] }; usersById = new Map();
-  selectedId = null; roadDraft = null; areaDraft = null; measureDraft = null; measureResult = null; currentTool = 'select'; panDrag = null; moveDrag = null; spaceDown = false;
+  selectedId = null; roadDraft = null; areaDraft = null; measureDraft = null; measureResult = null; currentTool = 'select'; panDrag = null; moveDrag = null; zoneResizeDrag = null; spaceDown = false;
   document.body.classList.remove('is-admin');
   document.querySelectorAll('dialog[open]').forEach(function (d) { try { d.close(); } catch (err) {} });
   byId('loginForm').reset(); byId('loginPassword').value = '';

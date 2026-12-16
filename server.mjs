@@ -718,7 +718,8 @@ async function handlePatchItem(req, res, id) {
   const metaAfter = metaSnapshot(), geomAfter = geomSnapshot();
   if (metaAfter !== metaBefore || geomAfter !== geomBefore) {
     const onlyMoved = geomAfter !== geomBefore && metaAfter === metaBefore;
-    addHistory(item, user, onlyMoved ? 'move' : 'edit', '');
+    const onlyResized = onlyMoved && item.type === 'zone' && b.resize === true;
+    addHistory(item, user, onlyResized ? 'resize' : (onlyMoved ? 'move' : 'edit'), '');
     bumpSave();
   }
   sendJson(res, 200, stateFor(user));
