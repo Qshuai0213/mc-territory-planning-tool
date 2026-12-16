@@ -1,7 +1,7 @@
 /**
  * 东北小巴黎规划台 — 零依赖 Node.js 服务器
  * 启动：node server.mjs  （默认 http://localhost:3210）
- * 可选环境变量：PORT / HOST / ADMIN_PASSWORD / ADMIN_USERNAME / ADMIN_DISPLAY_NAME / MC_DATA_FILE
+ * 可选环境变量：PORT / HOST / ADMIN_PASSWORD / ADMIN_USERNAME / ADMIN_DISPLAY_NAME / MC_DATA_FILE / MC_COOKIE_NAME
  */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -21,7 +21,7 @@ const ADMIN_USERNAME = String(process.env.ADMIN_USERNAME || 'admin').trim().toLo
 const ADMIN_PASSWORD = String(process.env.ADMIN_PASSWORD || 'admin123456');
 const ADMIN_DISPLAY_NAME = String(process.env.ADMIN_DISPLAY_NAME || '管理员').trim() || '管理员';
 const SESSION_TTL = 30 * 24 * 3600 * 1000;
-const COOKIE_NAME = 'mcplan_sid';
+const COOKIE_NAME = String(process.env.MC_COOKIE_NAME || 'mcplan_sid').replace(/[^A-Za-z0-9_-]/g, '') || 'mcplan_sid';
 const MAP_W = 2296;
 const MAP_H = 1400;
 const MAX_BODY = 200 * 1024;

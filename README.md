@@ -130,9 +130,25 @@ node server.mjs
 | `ADMIN_PASSWORD` | `admin123456` | 首次生成管理员时用的密码 |
 | `ADMIN_USERNAME` | `admin` | 首次生成管理员的用户名 |
 | `ADMIN_DISPLAY_NAME` | `管理员` | 管理员显示名称 |
-| `MC_DATA_FILE` | `data/store.json` | 数据文件位置 |
+| `MC_DATA_FILE` | `data/store.json` | 数据文件位置；同目录下的 `uploads/`、`item-images/` 也会跟随，建议每个实例使用独立目录 |
+| `MC_COOKIE_NAME` | `mcplan_sid` | 登录 Cookie 名称；同一主机不同端口同时登录多个实例时，每个实例请设置不同名称（如 `mcplan_sid_b`） |
 
 - 想完全重来：停掉服务，备份后删除 `data/store.json`，再启动即可重新生成空站和管理员。
+
+### 多实例：不同端口、不同数据库
+
+同一份代码可以同时启动多个实例，每个实例使用独立端口、独立数据目录和独立 Cookie 名：
+
+```powershell
+# 实例 A：端口 3210，data-a；数据目录为 instances\a\data
+$env:PORT='3210'; $env:HOST='0.0.0.0'; $env:MC_DATA_FILE='D:\instances\a\data\store.json'; $env:MC_COOKIE_NAME='mcplan_sid'; node server.mjs
+# 实例 B：端口 3211，data-b；管理员初始密码可单独用 ADMIN_PASSWORD 指定
+$env:PORT='3211'; $env:HOST='0.0.0.0'; $env:MC_DATA_FILE='D:\instances\b\data\store.json'; $env:MC_COOKIE_NAME='mcplan_sid_b'; $env:ADMIN_PASSWORD='换成B站自己的强密码'; node server.mjs
+```
+
+- 每个实例的 `store.json`、账号、会话、规划、图例、底图、建筑图片完全隔离；不要把两个进程指向同一个 `store.json`。
+- 浏览器 Cookie 不区分端口，因此同一主机用不同端口同时登录多套实例时，必须给 `MC_COOKIE_NAME` 配不同名称；使用不同子域名时浏览器也会自动隔离。
+- 同一份 `public/` 静态文件可以共用；线上建议 Node 只监听 `127.0.0.1`，由 Nginx 在不同公网端口或子域名提供 HTTPS 并反代到对应实例。
 - 这是一个本地 / 局域网原型：HTTP 明文、无邮箱找回密码；公网部署前请加 HTTPS、改密码并限制访问。
 
 ## 目录结构
