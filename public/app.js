@@ -17,10 +17,12 @@ const STATUS = {
   in_progress: { label: '建设中…', color: '#7fd7c6' },
   acceptance_pending: { label: '待验收', color: '#f0c660' },
   completed: { label: '已建成', color: '#9edca9' },
-  imported: { label: '已导入', color: '#c2c3b1' }
+  imported: { label: '已导入', color: '#c2c3b1' },
+  zoning: { label: '区域规划', color: '#8fd3c7' }
 };
 const STATUS_KEYS = ['pending', 'rejected', 'in_progress', 'acceptance_pending', 'completed'];
-const TYPE_LABEL = { building: '建筑', road: '道路', zone: '区域' };
+const TARGET_CATEGORY_IDS = ['living', 'service', 'agriculture', 'commerce', 'public', 'wonder'];
+const TYPE_LABEL = { building: '建筑', road: '道路', zone: '区域规划' };
 const TYPE_KICKER = { building: 'BUILDING PIN', road: 'ROAD', zone: 'ZONE' };
 const STATUS_DESC = {
   pending: '等待管理员审批。通过后会进入「建设中…」。',
@@ -28,7 +30,8 @@ const STATUS_DESC = {
   in_progress: '审批已通过，正在建设中… 完工后可以申请建设完毕验收。',
   acceptance_pending: '已经申请竣工，等待管理员验收。',
   completed: '管理员已确认验收通过，这个规划已建成。',
-  imported: '从旧工程导入的历史设计，保留原来的名称、用途、图例颜色和排版。管理员可以直接设置状态。'
+  imported: '从旧工程导入的历史设计，保留原来的名称、用途、图例颜色和排版。管理员可以直接设置状态。',
+  zoning: '独立的区域规划，由管理员直接绘制和管理，不参与建设或验收流程。'
 };
 
 let server = { rev: -1, me: null, users: [], items: [] };
@@ -111,7 +114,7 @@ function fmtShort(iso) {
 function fmtClock(d) { return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
 function isAdmin() { return !!(server.me && server.me.role === 'admin'); }
 function isMine(item) { return !!(server.me && item.createdBy === server.me.id); }
-function isPublicStatus(s) { return s === 'in_progress' || s === 'acceptance_pending' || s === 'completed' || s === 'imported'; }
+function isPublicStatus(s) { return s === 'in_progress' || s === 'acceptance_pending' || s === 'completed' || s === 'imported' || s === 'zoning'; }
 function getUser(id) { return usersById.get(id) || { id: id, username: 'unknown', displayName: '未知用户', role: 'user' }; }
 function itemById(id) { return server.items.find(function (i) { return i.id === id; }) || null; }
 function chosenItem() { return selectedId ? itemById(selectedId) : null; }
@@ -119,7 +122,16 @@ function toBlock(px, py) {
   return { x: CAL.centerX + (px - MAP_W / 2) / CAL.pxPerBlock, z: CAL.centerZ + (py - MAP_H / 2) / CAL.pxPerBlock };
 }
 function blocksOf(px) { return px / CAL.pxPerBlock; }
-function statusPill(item) { return '<span class="status-pill status-' + item.status + '">' + esc(STATUS[item.status].label) + '</span>'; }
+function statusPill(item) {
+  if (item.type === 'zone') return '';
+  const st = STATUS[item.status] || STATUS.pending;
+  return '<span class="status-pill status-' + item.status + '">' + esc(st.label) + '</span>';
+}
+function targetCategoryChipHtml(item) {
+  if (item.type !== 'building' || !item.targetCategoryId || item.targetCategoryId === item.categoryId) return '';
+  const tc = legendEntry(item.targetCategoryId);
+  return '<span class="cat-chip target-chip" title="想成为的建筑类别">→ ' + legendBadgeHtml(tc) + '<span>' + esc(tc.name) + '</span></span>';
+}
 function legendEntry(id) {
   const list = server.legend || [];
   return list.find(function (e) { return e.id === id; }) || list.find(function (e) { return e.id === 'planning'; }) || list[0] || { id: 'planning', name: '规划中', color: '#f5efe0' };
@@ -178,7 +190,7 @@ function itemCardHtml(item) {
   meta.push('<span>' + esc(fmtShort(item.updatedAt || item.createdAt)) + '</span>');
   const title = (item.name && String(item.name).trim()) ? item.name : ('未命名' + (TYPE_LABEL[item.type] || '标注'));
   return '<button type="button" class="item-card" data-item-id="' + esc(item.id) + '">' +
-    '<div class="item-main"><div class="item-top"><span class="item-kind"><span class="item-type">' + TYPE_LABEL[item.type] + '</span>' + categoryChipHtml(item) + '</span>' + statusPill(item) + '</div>' +
+    '<div class="item-main"><div class="item-top"><span class="item-kind"><span class="item-type">' + TYPE_LABEL[item.type] + '</span>' + categoryChipHtml(item) + targetCategoryChipHtml(item) + '</span>' + statusPill(item) + '</div>' +
     '<div class="item-name">' + esc(title) + '</div>' +
     '<div class="item-purpose">' + (item.purpose ? esc(item.purpose) : '未填写用途') + '</div>' +
     '<div class="item-meta">' + meta.join('') + '</div></div>' +
@@ -232,12 +244,12 @@ function renderList() {
     html += '<p class="side-desc">' + (activeTab === 'queue' ? '待审批和待验收的申请都会出现在这里。点条目查看提交人，并通过、驳回、验收或直接设置。' : '服务器上的全部规划与历史记录。点条目查看提交人、经过，也可以修改或删除。') + '</p>';
   } else {
     html += '<div class="side-tabs">' + tabBtnHtml('all', '规划总览', server.items.length) + tabBtnHtml('mine', '我的提交', myCount()) + '</div>';
-    html += '<p class="side-desc">' + (activeTab === 'mine' ? '你提交过的规划，以及对应的审批 / 验收进度。驳回后可修改并重新提交。' : '地图上现有的规划（包含你自己的待审批申请）。点左侧「规划建筑」工具，用图钉提交新建筑规划。') + '</p>';
+    html += '<p class="side-desc">' + (activeTab === 'mine' ? '你提交过的规划，以及对应的审批 / 验收进度。驳回后可修改并重新提交。' : '地图上所有玩家提交的规划都能看到（包括待审批、已驳回的规划）。点左侧「规划建筑」工具，按住鼠标拖动圈出大概位置，即可提交新建筑规划。') + '</p>';
   }
   if (items.length === 0) {
-    html += '<div class="empty-note"><h3>' + (admin ? (activeTab === 'queue' ? '暂时没有待处理的申请' : '还没有任何事项') : (activeTab === 'mine' ? '你还没有提交过规划' : '地图上还没有公开的规划')) + '</h3>' +
+    html += '<div class="empty-note"><h3>' + (admin ? (activeTab === 'queue' ? '暂时没有待处理的申请' : '还没有任何事项') : (activeTab === 'mine' ? '你还没有提交过规划' : '地图上还没有任何规划')) + '</h3>' +
       (admin ? (activeTab === 'queue' ? '普通用户提交规划或申请验收后，会出现在这里。' : '在「账号」里开一个普通用户账号，让他提交第一份规划吧。') :
-        (activeTab === 'mine' ? '选左侧「规划建筑」工具，在地图上点亮第一栋规划建筑吧。' : '成为第一个提交规划的人吧——用建筑图钉标出第一处规划。')) + '</div>';
+        (activeTab === 'mine' ? '选左侧「规划建筑」工具，在地图上按住拖动圈出范围、选择想成为的建筑类别后提交。' : '成为第一个提交规划的人吧——用左侧「规划建筑」工具圈出第一处规划的大概位置。')) + '</div>';
   } else if (admin && activeTab === 'queue') {
     const pending = items.filter(function (i) { return i.status === 'pending'; });
     const accepting = items.filter(function (i) { return i.status === 'acceptance_pending'; });
@@ -246,7 +258,7 @@ function renderList() {
   } else {
     html += '<div class="items-list">' + items.map(itemCardHtml).join('') + '</div>';
   }
-  html += '<p class="side-tip">' + (admin ? '管理员可以审批、验收、直接设置状态或删除；所有操作都会写入经过记录。' : '图例颜色代表类别；审批通过后状态会显示「建设中…」。普通用户自己的提交在「我的提交」里。') + '</p>';
+  html += '<p class="side-tip">' + (admin ? '管理员可以审批、验收、直接设置状态或删除；所有操作都会写入经过记录。' : '普通用户提交的建筑默认显示「规划中」，审批通过后变成「建设中…」，验收完成后变成你选择的建筑类别。') + '</p>';
   byId('sidebarBody').innerHTML = html;
 }
 
@@ -297,30 +309,33 @@ function detailActionHtml(item) {
   const admin = isAdmin(); const mine = isMine(item);
   let h = '';
   if (admin) {
-    if (item.status === 'pending') {
+    const isZone = item.type === 'zone';
+    if (!isZone && item.status === 'pending') {
       h += '<div class="action-section"><div class="action-title">审批操作</div><div class="action-row">' +
         '<button type="button" class="btn-act primary wide" data-act="approve">✓ 通过 · 进入建设中</button>' +
         '<button type="button" class="btn-act danger" data-act="reject">驳回申请…</button></div></div>';
-    } else if (item.status === 'acceptance_pending') {
+    } else if (!isZone && item.status === 'acceptance_pending') {
       h += '<div class="action-section"><div class="action-title">竣工验收</div><div class="action-row">' +
         '<button type="button" class="btn-act primary wide" data-act="accept_completion">✓ 验收通过 · 已建成</button>' +
         '<button type="button" class="btn-act danger" data-act="reject_completion">验收不通过 · 退回建设中…</button></div></div>';
     }
     let statusOpts = '';
-    for (let i = 0; i < STATUS_KEYS.length; i++) {
-      const s = STATUS_KEYS[i]; if (s === item.status) continue;
-      statusOpts += '<option value="' + s + '">' + STATUS[s].label + '</option>';
+    if (!isZone) {
+      for (let i = 0; i < STATUS_KEYS.length; i++) {
+        const s = STATUS_KEYS[i]; if (s === item.status) continue;
+        statusOpts += '<option value="' + s + '">' + STATUS[s].label + '</option>';
+      }
     }
-    h += '<div class="admin-box"><div class="action-title">管理员直接设置</div><div class="action-row">' +
-      (item.status !== 'completed' ? '<button type="button" class="btn-act gold" data-act="quick-complete">直接设为已建成</button>' : '') +
-      '<button type="button" class="btn-act" data-act="edit">编辑内容 / 样式</button>' +
+    h += '<div class="admin-box"><div class="action-title">' + (isZone ? '区域规划管理' : '管理员直接设置') + '</div><div class="action-row">' +
+      (!isZone && item.status !== 'completed' ? '<button type="button" class="btn-act gold" data-act="quick-complete">直接设为已建成</button>' : '') +
+      '<button type="button" class="btn-act" data-act="edit">' + (isZone ? '编辑区域内容 / 样式' : '编辑内容 / 样式') + '</button>' +
       '<button type="button" class="btn-act danger" data-act="delete">删除这条规划</button></div>' +
       (statusOpts ? '<div class="direct-row"><label for="adminStatus">状态改为</label><select id="adminStatus">' + statusOpts + '</select><button type="button" class="btn-act" data-act="admin-apply-status">应用</button></div>' : '') +
-      '<div class="direct-hint">管理员可以直接修改状态、编辑内容或删除规划；所有操作都会写入经过记录。</div></div>';
+      '<div class="direct-hint">' + (isZone ? '区域规划由管理员直接绘制和管理，不参与审批、建设或验收状态；可以拖动、编辑或删除。' : '管理员可以直接修改状态、编辑内容或删除规划；所有操作都会写入经过记录。') + '</div></div>';
   } else if (mine) {
     if (item.status === 'pending') {
       h += '<div class="action-section"><div class="action-title">我的申请 · 待审批</div><div class="action-row">' +
-        '<button type="button" class="btn-act" data-act="edit">编辑名称 / 用途</button>' +
+        '<button type="button" class="btn-act" data-act="edit">编辑名称 / 用途 / 目标类别</button>' +
         '<button type="button" class="btn-act danger" data-act="delete">撤回并删除</button></div></div>';
     } else if (item.status === 'rejected') {
       h += '<div class="action-section"><div class="action-title">修改后可以再次提交</div><div class="action-row">' +
@@ -346,7 +361,7 @@ function renderDetail(item) {
   const creator = getUser(item.createdBy);
   const admin = isAdmin();
   const cat = legendEntry(item.categoryId);
-  let html = '<div class="back-row"><button type="button" class="insp-back" data-action="back">← 返回清单</button>' + statusPill(item) + '</div>';
+  let html = '<div class="back-row"><button type="button" class="insp-back" data-action="back">← 返回清单</button>' + (item.type === 'zone' ? '<span class="status-pill status-zoning">区域规划</span>' : statusPill(item)) + '</div>';
   html += '<div class="detail-head"><div class="eyebrow">' + TYPE_KICKER[item.type] + ' · 规划详情</div>' +
     '<h2 class="detail-title">' + esc(item.name) + '</h2>' +
     '<p class="side-desc" style="margin:7px 0 0">' + esc(STATUS_DESC[item.status] || '') + '</p></div>';
@@ -354,14 +369,21 @@ function renderDetail(item) {
   const rej = rejectionInfo(item);
   if (rej) html += '<div class="reason-box"><b>' + esc(rej.title) + '</b>' + esc(rej.note) + '</div>';
 
-  html += '<div class="detail-card"><div class="detail-label">图例类别 · COLOR LEGEND</div><div class="detail-category">' + legendBadgeHtml(cat, 'legend-badge-lg') + '<b>' + esc(cat.name) + '</b><span>' + esc(cat.color) + '</span></div></div>';
+  let targetRow = '';
+  if (item.type === 'building' && item.targetCategoryId && item.targetCategoryId !== item.categoryId) {
+    const tc = legendEntry(item.targetCategoryId);
+    targetRow = '<div class="detail-target-row"><span class="detail-target-lead">→ 想成为的建筑类别</span>' + legendBadgeHtml(tc, 'legend-badge-sm') + '<b>' + esc(tc.name) + '</b></div>';
+  }
+  html += '<div class="detail-card"><div class="detail-label">图例类别 · COLOR LEGEND</div><div class="detail-category">' + legendBadgeHtml(cat, 'legend-badge-lg') + '<b>' + esc(cat.name) + '</b><span>' + esc(cat.color) + '</span></div>' + targetRow + (item.type === 'zone' ? '<div class="detail-coords" style="margin-top:7px">区域规划由管理员直接绘制和管理，没有建设中或已建成状态。</div>' : '') + '</div>';
 
   let stats = '';
   if (item.type === 'building') {
     const b = toBlock(item.x, item.y);
     const lsPct = Math.round((Number(item.labelScale) || 1) * 100);
     const sideLabel = item.labelSide === 'left' ? '在左' : (item.labelSide === 'right' ? '在右' : '自动');
-    stats = '<div class="detail-coords">图钉位置：约 X ' + Math.round(b.x) + ' · Z ' + Math.round(b.z) + ' · 底图 ' + Math.round(item.x) + ', ' + Math.round(item.y) + (admin ? ' · 标签 ' + lsPct + '% · ' + sideLabel : '') + '</div>';
+    const rangeText = item.range && item.range.rx > 0 && item.range.ry > 0 ? ' · 圈选范围约 ' + fmtNum(item.range.rx * 2 / CAL.pxPerBlock, 1) + ' × ' + fmtNum(item.range.ry * 2 / CAL.pxPerBlock, 1) + ' 格' : '';
+    const styleText = admin ? ' · 标签 ' + lsPct + '% · ' + sideLabel : (lsPct === 40 ? ' · 图钉固定 40%' : '');
+    stats = '<div class="detail-coords">图钉位置：约 X ' + Math.round(b.x) + ' · Z ' + Math.round(b.z) + ' · 底图 ' + Math.round(item.x) + ', ' + Math.round(item.y) + rangeText + styleText + '</div>';
   } else if (item.type === 'zone') {
     const area = polygonArea(item.points) / (CAL.pxPerBlock * CAL.pxPerBlock);
     stats = '<div class="detail-coords">区域 · 面积约 ' + fmtNum(area, 0) + ' 格² · ' + item.points.length + ' 个边界点</div>';
@@ -380,7 +402,7 @@ function renderDetail(item) {
 
   html += detailActionHtml(item);
   html += historyHtml(item);
-  html += '<p class="side-tip">' + (admin ? '管理员视角：可以看到提交人，并直接审批、设置状态或删除。' : '图例颜色表示类别；审批状态显示在状态标签里，通过后为「建设中…」。') + '</p>';
+  html += '<p class="side-tip">' + (admin ? (item.type === 'zone' ? '管理员视角：区域规划可直接编辑、拖动或删除，不参与审批、建设和验收状态。' : '管理员视角：可以看到提交人，并直接审批、设置状态或删除。') : '图例颜色表示当前阶段或建筑类别；其他玩家提交的规划也可以在地图和清单中查看。') + '</p>';
   byId('sidebarBody').innerHTML = html;
 }
 function renderSidebar() {
@@ -416,7 +438,7 @@ function renderUserChrome() {
 
 function applyServerState(st, opts) {
   opts = opts || {};
-  if (moveDrag) return;
+  if (moveDrag || areaDraft) return;
   server = st;
   usersById = new Map(st.users.map(function (u) { return [u.id, u]; }));
   if (selectedId && !st.items.some(function (i) { return i.id === selectedId; })) selectedId = null;
@@ -437,7 +459,7 @@ let annotationCanvas = null, annotationCtx = null, annotationTexture = null, ann
 let gridCanvas = null, gridCtx = null, gridTexture = null, gridMesh = null;
 let raycaster = null, groundPlane = null, rayHit = null, camNdc = null;
 let overlayDirty = true, rafId = 0, mapInitialized = false, mapInitPromise = null;
-let panDrag = null, moveDrag = null;
+let panDrag = null, moveDrag = null, areaDraft = null;
 const measureCtx = document.createElement('canvas').getContext('2d');
 const BUILD = { padX: 24, padTop: 15, topRowH: 26, topGap: 5, nameLH: 41, nameGap: 4, useLH: 32, padBottom: 16, maxText: 292 };
 const TOOL_META = {
@@ -557,6 +579,8 @@ function updateOptionsBar() {
   if (t) t.textContent = meta.title;
   let hint = meta.hint;
   if (currentTool === 'select' && isAdmin()) hint = '点击图钉、道路或区域查看详情 · 拖动可移动位置';
+  if (currentTool === 'building' && !isAdmin()) hint = '在地图上按住鼠标从一角拖到另一角，圈出大概位置；松开后填写名称并选择想成为的建筑类别';
+  if (areaDraft) hint = '正在圈选大概位置：松开鼠标确认范围 · Esc 取消';
   const draftKind = roadDraft ? (roadDraft.kind || 'road') : '';
   if (roadDraft && currentTool === 'road') hint = '点击继续加点 · 双击或 Enter 完成 · Backspace 删上一点（至少 2 点）';
   else if (roadDraft && currentTool === 'zone') hint = '点击继续加边界点 · 双击或 Enter 完成 · Backspace 删上一点（至少 3 点）';
@@ -768,6 +792,24 @@ function getBuildingLayout(item) {
   };
 }
 
+function drawRangeEllipse(ctx, cx, cy, rx, ry, color, draft) {
+  ctx.save();
+  ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fillStyle = hexToRgba(color, draft ? 0.09 : 0.11); ctx.fill();
+  ctx.setLineDash(draft ? [12, 8] : [10, 8]);
+  ctx.strokeStyle = hexToRgba(color, draft ? 0.96 : 0.78);
+  ctx.lineWidth = draft ? 2.8 : 2.2; ctx.stroke(); ctx.setLineDash([]);
+  ctx.restore();
+}
+function drawBuildingAreaDraft(ctx) {
+  if (!areaDraft) return;
+  const dx = areaDraft.curX - areaDraft.startX, dy = areaDraft.curY - areaDraft.startY;
+  const cx = (areaDraft.startX + areaDraft.curX) / 2, cy = (areaDraft.startY + areaDraft.curY) / 2;
+  const rx = Math.max(18, Math.abs(dx) / 2), ry = Math.max(18, Math.abs(dy) / 2);
+  drawRangeEllipse(ctx, cx, cy, rx, ry, '#f5efe0', true);
+  ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, Math.max(3.5, Math.min(6, view.scale * 6)), 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(248,243,225,.95)'; ctx.fill(); ctx.strokeStyle = 'rgba(22,32,27,.8)'; ctx.lineWidth = 1.3; ctx.stroke(); ctx.restore();
+}
 function drawBuilding(ctx, item) {
   const L = getBuildingLayout(item);
   const st = STATUS[item.status] || STATUS.pending;
@@ -776,6 +818,7 @@ function drawBuilding(ctx, item) {
   const cc = cat.color;
   const ls = L.scale;
   ctx.save();
+  if (item.range && Number(item.range.rx) > 0 && Number(item.range.ry) > 0) drawRangeEllipse(ctx, item.x, item.y, Number(item.range.rx), Number(item.range.ry), cc, false);
   if (L.side !== 0) {
     const sx = L.side > 0 ? item.x + 24 * ls : item.x - 24 * ls;
     const ex = L.side > 0 ? L.x : L.x + L.w;
@@ -985,6 +1028,7 @@ function drawOverlay(ctx) {
     const it = server.items[i];
     if (it.type === 'building') drawBuilding(ctx, it);
   }
+  if (areaDraft) drawBuildingAreaDraft(ctx);
   if (selectedId) {
     const sel = itemById(selectedId);
     if (sel) {
@@ -1319,6 +1363,7 @@ function setTool(tool) {
   if ((tool === 'road' || tool === 'zone') && !isAdmin()) return;
   if (tool === currentTool && !roadDraft) return;
   if (roadDraft) roadDraft = null;
+  if (areaDraft) { try { byId('gl').releasePointerCapture(areaDraft.pointerId); } catch (err) {} areaDraft = null; }
   currentTool = tool; selectedId = null;
   syncToolButtons(); updateOptionsBar(); renderSidebar(); scrollSidebarTop();
   scheduleOverlay(); updateCursor(currentHoverMap);
@@ -1395,6 +1440,20 @@ function renderCategoryChoices(selectedId) {
     help.textContent = isAdmin() ? ('选择颜色对应的类别。用户提交的「' + pl.name + '」在审批通过时会自动切换为「' + co.name + '」；管理员直接创建时保留所选类别。') : ('创建时选一个图例类别，地图颜色和标签跟着它走。审批通过时，属于「' + pl.name + '」的会自动切换到「' + co.name + '」。');
   }
 }
+function renderTargetChoices(selectedId) {
+  const legend = TARGET_CATEGORY_IDS.map(function (id) { return legendEntry(id); });
+  const chosen = legend.some(function (e) { return e.id === selectedId; }) ? selectedId : '';
+  const box = byId('itemCategoryChoices');
+  box.innerHTML = legend.map(function (e) {
+    const on = e.id === chosen;
+    return '<label class="cat-choice' + (on ? ' is-active' : '') + '"><input type="radio" name="itemCategory" value="' + esc(e.id) + '"' + (on ? ' checked' : '') + '><span class="cat-swatch" style="background:' + esc(e.color) + '"></span><span>' + esc(e.name) + '</span></label>';
+  }).join('');
+  const help = byId('itemCategoryHelp');
+  if (help) {
+    const pl = legendEntry('planning'), co = legendEntry('construction');
+    help.textContent = '普通玩家提交后先显示「' + pl.name + '」（白色），图钉固定 40% 大小；管理员审批通过后变成「' + co.name + '」（红色），验收完成后自动换成你选择的建筑类别。';
+  }
+}
 function openItemDialog(ctx) {
   const admin = isAdmin();
   let item = null;
@@ -1402,32 +1461,43 @@ function openItemDialog(ctx) {
     item = itemById(ctx.itemId); if (!item) return;
     byId('itemDialogTitle').textContent = '编辑规划内容';
     byId('itemDialogEyebrow').textContent = 'EDIT PLANNING';
-    byId('itemDialogSub').textContent = admin ? '管理员可以编辑任意状态条目的内容、图例和显示样式。修改会写入经过记录。' : '修改名称、用途和图例类别；保存后生效，驳回状态下再点「重新提交审批」。';
     byId('itemName').value = item.name || '';
     byId('itemPurpose').value = item.purpose || '';
-    renderCategoryChoices(item.categoryId);
     byId('itemDialogSubmit').textContent = '保存修改';
     ctx.type = item.type;
   } else {
     if (ctx.type === 'building') {
       byId('itemDialogTitle').textContent = admin ? '规划建筑' : '提交建筑规划';
       byId('itemDialogEyebrow').textContent = 'NEW BUILDING PIN';
-      byId('itemDialogSub').textContent = admin ? '管理员直接创建图钉，立即生效（默认状态为「建设中…」）。可调整标签大小和左右位置。' : '图钉会放在你点击的位置。选择图例类别后提交，进入「待审批」；管理员通过后状态变为「建设中…」。';
     } else if (ctx.type === 'road') {
       byId('itemDialogTitle').textContent = admin ? '规划道路' : '提交道路规划';
       byId('itemDialogEyebrow').textContent = 'NEW ROAD';
-      byId('itemDialogSub').textContent = admin ? '管理员直接创建道路，立即生效（默认状态为「建设中…」）。可调整道路宽度。' : '这条道路已经画好。选择图例类别后提交，进入「待审批」；管理员通过后状态变为「建设中…」。';
     } else {
       byId('itemDialogTitle').textContent = '绘制区域';
       byId('itemDialogEyebrow').textContent = 'NEW ZONE';
-      byId('itemDialogSub').textContent = '区域边界已经闭合。填写名称和用途、选择图例类别，创建后立即生效。';
     }
     byId('itemName').value = '';
     byId('itemPurpose').value = '';
-    renderCategoryChoices(null);
     byId('itemDialogSubmit').textContent = admin ? '创建并生效' : '提交审批';
   }
   const type = ctx.mode === 'edit' ? item.type : ctx.type;
+  const targetMode = !admin && type === 'building';
+  if (ctx.mode === 'edit') {
+    byId('itemDialogSub').textContent = admin ? '管理员可以编辑任意状态条目的内容、图例和显示样式。修改会写入经过记录。' : (targetMode ? '修改名称、用途和想成为的建筑类别；保存后生效，驳回状态下再点「重新提交审批」。' : '修改名称和用途；保存后生效，驳回状态下再点「重新提交审批」。');
+  } else if (type === 'building') {
+    byId('itemDialogSub').textContent = admin ? '管理员直接创建图钉，立即生效（默认状态为「建设中…」）。可调整标签大小和左右位置。' : '已在地图上圈出大概位置；图钉固定为 40% 大小并先显示为「规划中」。选择想成为的建筑类别后提交审核，管理员通过后变为「建设中」，验收完成后显示成该建筑类别。';
+  } else if (type === 'road') {
+    byId('itemDialogSub').textContent = admin ? '管理员直接创建道路，立即生效（默认状态为「建设中…」）。可调整道路宽度。' : '这条道路已经画好。选择图例类别后提交，进入「待审批」；管理员通过后状态变为「建设中…」。';
+  } else {
+    byId('itemDialogSub').textContent = '区域边界已经闭合。填写名称和用途、选择图例类别；区域属于独立的「区域规划」，创建后立即生效，没有建设或验收状态。';
+  }
+  if (targetMode) {
+    byId('itemCategoryLabel').innerHTML = '想成为的建筑类别 <span>选择建成后显示的图例类别</span>';
+    renderTargetChoices(ctx.mode === 'edit' ? item.targetCategoryId : null);
+  } else {
+    byId('itemCategoryLabel').innerHTML = '图例类别 <span>选择颜色对应的类别</span>';
+    renderCategoryChoices(ctx.mode === 'edit' ? item.categoryId : null);
+  }
   const showBuildingStyle = admin && type === 'building';
   const showRoadStyle = admin && type === 'road';
   byId('itemLabelScaleField').hidden = !showBuildingStyle;
@@ -1459,9 +1529,11 @@ async function submitItemForm(e) {
   const isEdit = ctx.mode === 'edit';
   const editItem = isEdit ? itemById(ctx.itemId) : null;
   const itemType = isEdit ? (editItem && editItem.type) : ctx.type;
+  const targetMode = !isAdmin() && itemType === 'building';
   if (!name) { errEl.textContent = '请填写名称。'; errEl.hidden = false; byId('itemName').focus(); return; }
   if (name.length > 40) { errEl.textContent = '名称最多 40 个字。'; errEl.hidden = false; return; }
-  if (!categoryId) { errEl.textContent = '请选择一个图例类别。'; errEl.hidden = false; return; }
+  if (!categoryId) { errEl.textContent = targetMode ? '请选择想成为的建筑类别。' : '请选择一个图例类别。'; errEl.hidden = false; return; }
+  if (!isEdit && targetMode && (!ctx.range || !(Number(ctx.range.rx) > 0) || !(Number(ctx.range.ry) > 0))) { errEl.textContent = '请先在地图上按住拖动，圈出大概位置。'; errEl.hidden = false; return; }
   let labelScale = null, labelSide = 'auto', roadWidth = null;
   if (isAdmin() && itemType === 'building') {
     const pct = Number(byId('itemLabelScale').value);
@@ -1481,12 +1553,18 @@ async function submitItemForm(e) {
   try {
     if (ctx.mode === 'create') {
       const beforeIds = new Set(server.items.map(function (i) { return i.id; }));
-      const body = { type: ctx.type, name: name, purpose: purpose, categoryId: categoryId };
+      const body = { type: ctx.type, name: name, purpose: purpose };
       if (ctx.type === 'building') { body.x = ctx.x; body.y = ctx.y; }
       else { body.points = ctx.points; }
       if (isAdmin()) {
+        body.categoryId = categoryId;
         if (itemType === 'building') { body.labelScale = labelScale; body.labelSide = labelSide; }
         else if (itemType === 'road') { body.width = roadWidth; }
+      } else if (targetMode) {
+        body.targetCategoryId = categoryId;
+        body.range = ctx.range;
+      } else {
+        body.categoryId = categoryId;
       }
       const st = await api('/items', { method: 'POST', body: body });
       const added = st.items.find(function (i) { return !beforeIds.has(i.id); }) || null;
@@ -1500,13 +1578,16 @@ async function submitItemForm(e) {
       currentTool = 'select'; roadDraft = null; syncToolButtons(); updateOptionsBar();
       closeItemDialog();
       if (isAdmin()) showToast('已创建' + TYPE_LABEL[ctx.type] + '：' + name);
-      else showToast(ctx.type === 'building' ? '已提交建筑规划，等待管理员审批' : '已提交道路规划，等待管理员审批');
+      else showToast(ctx.type === 'building' ? '已提交建筑规划，等待管理员审批；其他玩家也能在地图上看到' : '已提交规划，等待管理员审批');
     } else {
       const beforeFields = isAdmin() && editItem ? editUndoSnapshot(editItem) : null;
-      const body = { name: name, purpose: purpose, categoryId: categoryId };
+      const body = { name: name, purpose: purpose };
       if (isAdmin()) {
+        body.categoryId = categoryId;
         if (itemType === 'building') { body.labelScale = labelScale; body.labelSide = labelSide; }
         else if (itemType === 'road') { body.width = roadWidth; }
+      } else if (targetMode) {
+        body.targetCategoryId = categoryId;
       }
       const st = await api('/items/' + encodeURIComponent(ctx.itemId), { method: 'PATCH', body: body });
       applyServerState(st);
@@ -1895,7 +1976,13 @@ function onPointerDown(e) {
   if (currentTool === 'building') {
     if (!isInsideMap(p)) return;
     if (e.cancelable) e.preventDefault();
-    openItemDialog({ mode: 'create', type: 'building', x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 });
+    if (isAdmin()) {
+      openItemDialog({ mode: 'create', type: 'building', x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 });
+      return;
+    }
+    areaDraft = { startX: p.x, startY: p.y, curX: p.x, curY: p.y, pointerId: e.pointerId };
+    try { byId('gl').setPointerCapture(e.pointerId); } catch (err) {}
+    updateOptionsBar(); scheduleOverlay(); updateCursor(p);
     return;
   }
   if (currentTool === 'road' && isAdmin()) {
@@ -1913,6 +2000,10 @@ function onPointerDown(e) {
 function onPointerMove(e) {
   const p = screenToMap(e.clientX, e.clientY); if (!p) return;
   currentHoverMap = p;
+  if (areaDraft) {
+    areaDraft.curX = clamp(p.x, 0, MAP_W); areaDraft.curY = clamp(p.y, 0, MAP_H);
+    updateCoords(p); scheduleOverlay(); updateCursor(p); return;
+  }
   if (moveDrag) {
     updateMoveDrag(e, p); updateCoords(p); updateCursor(p);
     return;
@@ -1933,6 +2024,19 @@ function onPointerMove(e) {
   updateCursor(p);
 }
 function onPointerUp(e) {
+  if (areaDraft) {
+    const ad = areaDraft; areaDraft = null;
+    const up = screenToMap(e.clientX, e.clientY);
+    if (up) { ad.curX = clamp(up.x, 0, MAP_W); ad.curY = clamp(up.y, 0, MAP_H); }
+    try { byId('gl').releasePointerCapture(ad.pointerId); } catch (err) {}
+    scheduleOverlay(); updateOptionsBar(); updateCursor(currentHoverMap);
+    const dx = ad.curX - ad.startX, dy = ad.curY - ad.startY;
+    if (Math.hypot(dx, dy) * view.scale < 12) { showToast('按住鼠标在地图上拖动，从一角拖到另一角，圈出大概位置'); return; }
+    const cx = (ad.startX + ad.curX) / 2, cy = (ad.startY + ad.curY) / 2;
+    const rx = Math.max(18, Math.abs(dx) / 2), ry = Math.max(18, Math.abs(dy) / 2);
+    openItemDialog({ mode: 'create', type: 'building', x: Math.round(cx * 10) / 10, y: Math.round(cy * 10) / 10, range: { rx: Math.round(rx), ry: Math.round(ry) } });
+    return;
+  }
   if (moveDrag) {
     const md = moveDrag; moveDrag = null;
     try { byId('gl').releasePointerCapture(md.pointerId); } catch (err) {}
@@ -1945,6 +2049,12 @@ function onPointerUp(e) {
   panDrag = null; updateCursor(currentHoverMap);
 }
 function onPointerCancel(e) {
+  if (areaDraft) {
+    const ad = areaDraft; areaDraft = null;
+    try { byId('gl').releasePointerCapture(ad.pointerId); } catch (err) {}
+    updateOptionsBar(); scheduleOverlay(); updateCursor(currentHoverMap);
+    return;
+  }
   if (moveDrag) {
     const md = moveDrag; moveDrag = null;
     try { byId('gl').releasePointerCapture(md.pointerId); } catch (err) {}
@@ -1957,7 +2067,7 @@ function onPointerCancel(e) {
   panDrag = null; updateCursor(currentHoverMap);
 }
 function onPointerLeave() {
-  if (panDrag || moveDrag) return;
+  if (panDrag || moveDrag || areaDraft) return;
   currentHoverMap = null; updateCoords(null);
   if (roadDraft) { roadDraft.hover = null; scheduleOverlay(); }
   updateCursor(null);
@@ -1978,6 +2088,11 @@ function onKeyDown(e) {
   const key = (e.key || '').toLowerCase();
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (key === 'escape') {
+    if (areaDraft) {
+      const ad = areaDraft; areaDraft = null;
+      try { byId('gl').releasePointerCapture(ad.pointerId); } catch (err) {}
+      updateOptionsBar(); scheduleOverlay(); updateCursor(currentHoverMap); showToast('已取消圈选'); return;
+    }
     if (roadDraft) { cancelRoadDraft(); return; }
     if (selectedId) { backToList(); return; }
     if (currentTool !== 'select') { setTool('select'); return; }
@@ -2036,7 +2151,7 @@ function expireSession(message) {
   stopPolling();
   document.querySelectorAll('dialog[open]').forEach(function (d) { try { d.close(); } catch (err) {} });
   server = { rev: -1, me: null, users: [], items: [] }; usersById = new Map();
-  selectedId = null; roadDraft = null; currentTool = 'select'; panDrag = null; moveDrag = null; spaceDown = false;
+  selectedId = null; roadDraft = null; areaDraft = null; currentTool = 'select'; panDrag = null; moveDrag = null; spaceDown = false;
   document.body.classList.remove('is-admin');
   scheduleOverlay(); updateCursor(null);
   showAuth(message || '登录已过期，请重新登录。');
@@ -2044,7 +2159,7 @@ function expireSession(message) {
 async function enterApp(st, resetTab) {
   byId('authView').hidden = true; byId('appView').hidden = false;
   if (resetTab) {
-    selectedId = null; roadDraft = null; currentTool = 'select';
+    selectedId = null; roadDraft = null; areaDraft = null; currentTool = 'select';
     activeTab = st.me.role === 'admin' ? 'queue' : 'all';
     clearUndoHistory();
   }
@@ -2075,7 +2190,7 @@ async function doLogout() {
   try { await api('/logout', { method: 'POST' }); } catch (err) {}
   stopPolling();
   server = { rev: -1, me: null, users: [], items: [] }; usersById = new Map();
-  selectedId = null; roadDraft = null; currentTool = 'select'; panDrag = null; moveDrag = null; spaceDown = false;
+  selectedId = null; roadDraft = null; areaDraft = null; currentTool = 'select'; panDrag = null; moveDrag = null; spaceDown = false;
   document.body.classList.remove('is-admin');
   document.querySelectorAll('dialog[open]').forEach(function (d) { try { d.close(); } catch (err) {} });
   byId('loginForm').reset(); byId('loginPassword').value = '';

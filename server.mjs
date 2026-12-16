@@ -32,10 +32,12 @@ const STATUS_LABEL = {
   in_progress: '建设中…',
   acceptance_pending: '待验收',
   completed: '已建成',
-  imported: '已导入'
+  imported: '已导入',
+  zoning: '区域规划'
 };
 const STATUSES = Object.keys(STATUS_LABEL);
-const PUBLIC_STATUSES = new Set(['in_progress', 'acceptance_pending', 'completed', 'imported']);
+const ZONE_STATUS = 'zoning';
+const TARGET_CATEGORY_IDS = ['living', 'service', 'agriculture', 'commerce', 'public', 'wonder'];
 
 // 颜色图例：id 固定，颜色固定；管理员可以改名字。白=规划中，红=建设中。
 const DEFAULT_LEGEND = [
@@ -119,7 +121,7 @@ for (const it of data.items) {
     legendMigrated = true;
   }
 }
-if (legendMigrated) saveData();
+if (legendMigrated) bumpSave();
 
 let seededAdmin = false;
 if (!data.users.some(function (u) { return u.role === 'admin'; })) {
@@ -138,6 +140,31 @@ if (!data.users.some(function (u) { return u.role === 'admin'; })) {
   }
   saveData();
 }
+
+// 迁移：区域只作为「区域规划」，不参与建设/验收状态；普通用户建筑固定 40%、默认规划中，并保存目标建筑类别。
+let submissionMigrated = false;
+const roleByUserId = new Map(data.users.map(function (u) { return [u.id, u.role]; }));
+for (const it of data.items) {
+  if (it.type === 'zone') {
+    if (it.status !== 'zoning') { it.status = 'zoning'; submissionMigrated = true; }
+    if (it.targetCategoryId !== undefined) { delete it.targetCategoryId; submissionMigrated = true; }
+    continue;
+  }
+  if (it.type === 'building' && roleByUserId.get(it.createdBy) !== 'admin') {
+    if (TARGET_CATEGORY_IDS.indexOf(it.targetCategoryId) < 0) {
+      it.targetCategoryId = TARGET_CATEGORY_IDS.indexOf(it.categoryId) >= 0 ? it.categoryId : 'wonder';
+      submissionMigrated = true;
+    }
+    if (it.labelScale !== 0.4) { it.labelScale = 0.4; submissionMigrated = true; }
+    if (it.labelSide !== 'auto') { it.labelSide = 'auto'; submissionMigrated = true; }
+    if (!it.range || typeof it.range !== 'object' || !(Number(it.range.rx) > 0) || !(Number(it.range.ry) > 0)) {
+      it.range = { rx: 64, ry: 48 }; submissionMigrated = true;
+    }
+    const wantCategory = it.status === 'completed' ? it.targetCategoryId : (it.status === 'in_progress' || it.status === 'acceptance_pending') ? 'construction' : 'planning';
+    if (it.categoryId !== wantCategory) { it.categoryId = wantCategory; submissionMigrated = true; }
+  }
+}
+if (submissionMigrated) bumpSave();
 
 /* ————————————————————— 会话 ————————————————————— */
 function parseCookies(req) {
@@ -191,8 +218,8 @@ function requireAdmin(req) {
 
 /* ————————————————————— 状态 ————————————————————— */
 function itemsForUser(user) {
-  if (user.role === 'admin') return data.items;
-  return data.items.filter(function (i) { return i.createdBy === user.id || PUBLIC_STATUSES.has(i.status); });
+  // Keep a copy available to every signed-in player; edits are still owner/admin-only.
+  return data.items;
 }
 function mapBaseInfo() {
   const bm = data.baseMap;
@@ -272,14 +299,31 @@ function validCategoryId(v) {
   if (!data.legend.some(function (e) { return e.id === id; })) throw new HttpError(400, '图例类别无效，请刷新页面后重试');
   return id;
 }
+function validTargetCategoryId(v) {
+  const id = String(v == null ? '' : v);
+  if (TARGET_CATEGORY_IDS.indexOf(id) < 0) throw new HttpError(400, '请选择想成为的建筑类别');
+  return id;
+}
+function validRange(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new HttpError(400, '请先在图上圈出大概位置');
+  const rx = Number(raw.rx), ry = Number(raw.ry);
+  if (!Number.isFinite(rx) || !Number.isFinite(ry) || rx < 4 || ry < 4) throw new HttpError(400, '圈出的范围太小，请重新圈选');
+  if (rx > 1400 || ry > 900) throw new HttpError(400, '圈出的范围太大，请重新圈选');
+  return { rx: Math.round(rx), ry: Math.round(ry) };
+}
 function validateItemFields(body, target) {
   if (body.name !== undefined) target.name = validName(body.name);
   if (body.purpose !== undefined) target.purpose = validPurpose(body.purpose);
-  if (body.categoryId !== undefined) target.categoryId = validCategoryId(body.categoryId);
   return target;
 }
-function autoConstructionIfPlanning(item) {
-  if (item.categoryId === 'planning') item.categoryId = 'construction';
+function applyCategoryForStatus(item, status) {
+  if (item.type === 'building' && item.targetCategoryId && TARGET_CATEGORY_IDS.indexOf(item.targetCategoryId) >= 0) {
+    if (status === 'completed') item.categoryId = item.targetCategoryId;
+    else if (status === 'in_progress' || status === 'acceptance_pending') item.categoryId = 'construction';
+    else if (status === 'pending' || status === 'rejected') item.categoryId = 'planning';
+    return;
+  }
+  if ((status === 'in_progress' || status === 'acceptance_pending') && item.categoryId === 'planning') item.categoryId = 'construction';
 }
 
 /* ————————————————————— HTTP 工具 ————————————————————— */
@@ -482,7 +526,7 @@ async function handleImportLegacy(req, res) {
     try {
       const cat = nearestLegendCategory(old.color);
       const item = {
-        id: newId('i_'), type: old.type, categoryId: cat.id, status: 'imported',
+        id: newId('i_'), type: old.type, categoryId: cat.id, status: old.type === 'zone' ? 'zoning' : 'imported',
         createdBy: admin.id, createdAt: now, updatedAt: now,
         history: [{ at: now, by: admin.id, byName: admin.displayName, action: 'import', note: '从旧工程 JSON 导入（' + String(proj.title || '雪原聚落规划图').slice(0, 30) + '）' }]
       };
@@ -522,8 +566,11 @@ async function handleCreateItem(req, res) {
   const isAdmin = user.role === 'admin';
   if (b.type !== 'building' && b.type !== 'road' && b.type !== 'zone') throw new HttpError(400, '只能提交建筑、道路或区域');
   if ((b.type === 'road' || b.type === 'zone') && !isAdmin) throw new HttpError(403, '只有管理员可以规划道路和区域');
-  const cat = b.categoryId === undefined || b.categoryId === null || b.categoryId === '' ? 'planning' : validCategoryId(b.categoryId);
-  const base = { id: newId('i_'), type: b.type, name: validName(b.name), purpose: validPurpose(b.purpose), categoryId: cat, status: isAdmin ? 'in_progress' : 'pending', createdBy: user.id, createdAt: nowIso(), updatedAt: nowIso(), history: [] };
+  let categoryId = 'planning', targetCategoryId = null;
+  if (isAdmin) categoryId = b.categoryId === undefined || b.categoryId === null || b.categoryId === '' ? 'planning' : validCategoryId(b.categoryId);
+  else targetCategoryId = validTargetCategoryId(b.targetCategoryId);
+  const status = isAdmin ? (b.type === 'zone' ? ZONE_STATUS : 'in_progress') : 'pending';
+  const base = { id: newId('i_'), type: b.type, name: validName(b.name), purpose: validPurpose(b.purpose), categoryId: categoryId, status: status, createdBy: user.id, createdAt: nowIso(), updatedAt: nowIso(), history: [] };
   if (b.type === 'building') {
     const x = Number(b.x), y = Number(b.y);
     if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > MAP_W || y < 0 || y > MAP_H) throw new HttpError(400, '建筑坐标超出地图范围');
@@ -532,7 +579,11 @@ async function handleCreateItem(req, res) {
       const ls = Number(b.labelScale);
       base.labelScale = Number.isFinite(ls) && ls > 0 ? clamp7(ls, 0.3, 2.0) : 1;
       base.labelSide = (b.labelSide === 'left' || b.labelSide === 'right') ? b.labelSide : 'auto';
-    } else { base.labelScale = 1; base.labelSide = 'auto'; }
+    } else {
+      base.labelScale = 0.4; base.labelSide = 'auto';
+      base.targetCategoryId = targetCategoryId;
+      base.range = validRange(b.range);
+    }
   } else if (b.type === 'road') {
     base.points = validPoints(b.points);
     base.width = isAdmin ? clamp7(Number(b.width) || 24, 4, 100) : 24;
@@ -545,6 +596,7 @@ async function handleCreateItem(req, res) {
   bumpSave();
   sendJson(res, 200, stateFor(user));
 }
+
 async function handlePatchItem(req, res, id) {
   const user = requireUser(req);
   const item = findItem(id);
@@ -552,11 +604,13 @@ async function handlePatchItem(req, res, id) {
   const editableByOwner = own && (item.status === 'pending' || item.status === 'rejected');
   if (user.role !== 'admin' && !editableByOwner) throw new HttpError(403, '当前状态不能修改这条规划');
   const b = await readJson(req);
-  const metaSnapshot = function () { return JSON.stringify({ name: item.name, purpose: item.purpose, categoryId: item.categoryId, labelScale: item.labelScale, labelSide: item.labelSide, width: item.width }); };
+  const metaSnapshot = function () { return JSON.stringify({ name: item.name, purpose: item.purpose, categoryId: item.categoryId, targetCategoryId: item.targetCategoryId, labelScale: item.labelScale, labelSide: item.labelSide, width: item.width }); };
   const geomSnapshot = function () { return JSON.stringify(item.type === 'building' ? { x: item.x, y: item.y } : { points: item.points }); };
   const metaBefore = metaSnapshot(), geomBefore = geomSnapshot();
   validateItemFields(b, item);
   if (user.role === 'admin') {
+    if (b.categoryId !== undefined) item.categoryId = validCategoryId(b.categoryId);
+    if (item.type === 'building' && b.targetCategoryId !== undefined) item.targetCategoryId = validTargetCategoryId(b.targetCategoryId);
     if (item.type === 'building') {
       if (b.x !== undefined || b.y !== undefined) {
         const x = b.x !== undefined ? Number(b.x) : Number(item.x);
@@ -585,6 +639,8 @@ async function handlePatchItem(req, res, id) {
       if (pts.length < 3) throw new HttpError(400, '区域至少需要三个边界点');
       item.points = pts;
     }
+  } else if (item.type === 'building' && b.targetCategoryId !== undefined) {
+    item.targetCategoryId = validTargetCategoryId(b.targetCategoryId);
   }
   const metaAfter = metaSnapshot(), geomAfter = geomSnapshot();
   if (metaAfter !== metaBefore || geomAfter !== geomBefore) {
@@ -607,51 +663,55 @@ async function handleAction(req, res, id) {
   const needStatus = function (allowed) {
     if (!allowed.includes(item.status)) throw new HttpError(409, '当前状态（' + STATUS_LABEL[item.status] + '）不能执行这个操作，请刷新页面');
   };
+  if (item.type === 'zone') throw new HttpError(400, '区域规划由管理员直接绘制和管理，不参与审批或验收流程');
 
   if (action === 'resubmit') {
     if (!own) throw new HttpError(403, '只有提交人可以重新提交');
     needStatus(['rejected']);
     item.status = 'pending';
+    applyCategoryForStatus(item, 'pending');
     addHistory(item, user, 'resubmit', validNote(note, false));
   } else if (action === 'request_acceptance') {
     if (!own) throw new HttpError(403, '只有提交人可以申请验收');
     needStatus(['in_progress']);
     item.status = 'acceptance_pending';
-    autoConstructionIfPlanning(item);
+    applyCategoryForStatus(item, 'acceptance_pending');
     addHistory(item, user, 'acceptance_request', validNote(note, false));
   } else if (action === 'approve') {
     if (!isAdmin) throw new HttpError(403, '只有管理员可以审批');
     needStatus(['pending']);
     item.status = 'in_progress';
-    autoConstructionIfPlanning(item);
+    applyCategoryForStatus(item, 'in_progress');
     addHistory(item, user, 'approve', validNote(note, false));
   } else if (action === 'reject') {
     if (!isAdmin) throw new HttpError(403, '只有管理员可以驳回');
     needStatus(['pending']);
     const reason = validNote(note, true);
     item.status = 'rejected';
+    applyCategoryForStatus(item, 'rejected');
     addHistory(item, user, 'reject', reason);
   } else if (action === 'accept_completion') {
     if (!isAdmin) throw new HttpError(403, '只有管理员可以验收');
     needStatus(['acceptance_pending']);
     item.status = 'completed';
+    applyCategoryForStatus(item, 'completed');
     addHistory(item, user, 'acceptance_pass', validNote(note, false));
   } else if (action === 'reject_completion') {
     if (!isAdmin) throw new HttpError(403, '只有管理员可以退回验收');
     needStatus(['acceptance_pending']);
     const reason = validNote(note, true);
     item.status = 'in_progress';
-    autoConstructionIfPlanning(item);
+    applyCategoryForStatus(item, 'in_progress');
     addHistory(item, user, 'acceptance_fail', reason);
   } else if (action === 'admin_set_status') {
     if (!isAdmin) throw new HttpError(403, '只有管理员可以直接设置状态');
     const target = String(b.status || '');
-    if (!STATUSES.includes(target)) throw new HttpError(400, '目标状态无效');
+    if (!STATUSES.includes(target) || target === ZONE_STATUS) throw new HttpError(400, '目标状态无效');
     if (target === item.status) throw new HttpError(409, '现在已经是「' + STATUS_LABEL[target] + '」了');
     if (target === 'rejected' && !validNote(note, true)) throw new HttpError(400, '请填写驳回原因');
     const oldStatus = item.status;
     item.status = target;
-    if (target === 'in_progress' || target === 'acceptance_pending') autoConstructionIfPlanning(item);
+    applyCategoryForStatus(item, target);
     addHistory(item, user, 'admin_set_status', target === 'rejected' ? validNote(note, true) : validNote(note, false), { from: oldStatus, to: target });
   } else {
     throw new HttpError(400, '不支持的操作');
@@ -685,7 +745,7 @@ async function handleRestoreItem(req, res, id) {
   const purpose = validPurpose(s.purpose || '');
   const createdAt = String(s.createdAt || nowIso()), updatedAt = String(s.updatedAt || createdAt);
   const creator = data.users.find(function (u) { return u.id === s.createdBy; });
-  const status = STATUSES.includes(s.status) ? s.status : 'in_progress';
+  const status = s.type === 'zone' ? ZONE_STATUS : (STATUSES.includes(s.status) && s.status !== ZONE_STATUS ? s.status : 'in_progress');
   const base = { id: id, type: s.type, name: '', purpose: purpose, categoryId: cat, status: status, createdBy: creator ? creator.id : admin.id, createdAt: createdAt, updatedAt: updatedAt, history: JSON.parse(JSON.stringify(s.history)) };
   if (s.legacyId) base.legacyId = String(s.legacyId).slice(0, 64);
   if (s.type === 'building') {
@@ -694,6 +754,8 @@ async function handleRestoreItem(req, res, id) {
     base.name = validName(s.name); base.x = Math.round(x * 10) / 10; base.y = Math.round(y * 10) / 10;
     const ls = Number(s.labelScale); base.labelScale = Number.isFinite(ls) && ls > 0 ? clamp7(ls, 0.3, 2.0) : 1;
     base.labelSide = (s.labelSide === 'left' || s.labelSide === 'right') ? s.labelSide : 'auto';
+    if (s.targetCategoryId !== undefined) base.targetCategoryId = validTargetCategoryId(s.targetCategoryId);
+    if (s.range !== undefined) base.range = validRange(s.range);
   } else {
     base.name = String(s.name == null ? '' : s.name).trim().slice(0, 40);
     base.points = validPoints(s.points);
