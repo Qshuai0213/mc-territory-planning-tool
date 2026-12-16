@@ -1589,7 +1589,7 @@ function backToList() {
 }
 function setTool(tool) {
   if (!TOOL_META[tool]) return;
-  if (isGuest() && tool !== 'select') return;
+  if (isGuest() && tool !== 'select' && tool !== 'pan') return;
   if ((tool === 'road' || tool === 'zone') && !isAdmin()) return;
   if (tool === currentTool && !roadDraft) return;
   if (roadDraft) roadDraft = null;

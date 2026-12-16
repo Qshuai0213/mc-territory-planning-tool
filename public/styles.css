@@ -11,7 +11,7 @@
   --accent-deep: #a56c1a;
   --green: #275648;
   --danger: #a44533;
-  --header-h: 66px;
+  --header-h: 78px;
   --sidebar-w: 360px;
   --font-sans: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
   --font-mono: "Cascadia Mono", "JetBrains Mono", Consolas, "SFMono-Regular", monospace;
@@ -40,12 +40,13 @@ svg { display: block; }
 
 /* ——————————————————————— top bar ——————————————————————— */
 .topbar {
+  flex: none;
   height: var(--header-h);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 18px;
-  padding: 0 22px;
+  padding: 0 24px;
   background: linear-gradient(180deg, #202f29 0%, #17241f 100%);
   border-bottom: 1px solid rgba(243, 235, 214, 0.08);
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.22);
@@ -586,8 +587,10 @@ kbd {
 .role-badge { padding: 2px 7px; border-radius: 999px; border: 1px solid rgba(239, 178, 79, .4); background: rgba(239, 178, 79, .1); color: #f2c472; font-size: 10px; white-space: nowrap; }
 .role-badge.role-user { border-color: rgba(120, 190, 160, .35); background: rgba(120, 190, 160, .08); color: #a9d3c1; }
 .role-badge.role-guest { border-color: rgba(190, 197, 188, .35); background: rgba(190, 197, 188, .1); color: #d5d8cf; }
-body.is-guest .toolrail { display: none !important; }
 body.is-guest #btnPassword { display: none !important; }
+body.is-guest .tool-btn[data-tool="building"],
+body.is-guest .tool-btn[data-tool="measure"],
+body.is-guest .rail-sep { display: none !important; }
 body:not(.is-admin) .admin-only { display: none !important; }
 .tool-btn[data-tool="road"], .tool-btn[data-tool="zone"] { display: none; }
 body.is-admin .tool-btn[data-tool="road"], body.is-admin .tool-btn[data-tool="zone"] { display: grid; }
