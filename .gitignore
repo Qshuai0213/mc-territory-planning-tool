@@ -1,0 +1,12 @@
+# runtime data / credentials
+data/
+_qa/
+_test_store.json
+*.bak
+
+# generated preview screenshots
+preview-*.png
+
+# OS / editor
+Thumbs.db
+.DS_Store

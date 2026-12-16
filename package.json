@@ -1,0 +1,10 @@
+{
+  "name": "mc-plan-website",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "东北小巴黎规划台 — 多用户 Minecraft 规划、审批与验收网站",
+  "scripts": {
+    "start": "node server.mjs"
+  }
+}

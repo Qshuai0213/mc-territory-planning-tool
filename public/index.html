@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>东北小巴黎规划台</title>
+<meta name="theme-color" content="#1b2823">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 44 44%27%3E%3Crect width=%2744%27 height=%2744%27 rx=%279%27 fill=%27%23192721%27/%3E%3Cpath d=%27M22 5 37 13v18L22 39 7 31V13Z%27 fill=%27%23eab04d%27/%3E%3Cpath d=%27M7 13 22 21v18L7 31Z%27 fill=%27%233c5b4e%27/%3E%3Cpath d=%27M37 13 22 21v18l15-8Z%27 fill=%27%232a463c%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<section class="auth-view" id="authView" aria-label="登录">
+  <div class="auth-bg" aria-hidden="true"></div>
+  <div class="auth-shell">
+    <div class="auth-story" aria-hidden="true">
+      <svg class="auth-logo" viewBox="0 0 44 44">
+        <path d="M22 2.8 40 12.4v19.2L22 41.2 4 31.6V12.4Z" fill="#192923" stroke="#efe5cf" stroke-width="1.1" stroke-linejoin="round"/>
+        <path d="M22 2.8 40 12.4 22 22 4 12.4Z" fill="#f1b453"/>
+        <path d="M4 12.4 22 22v19.2L4 31.6Z" fill="#3c5b4e"/>
+        <path d="M40 12.4 22 22v19.2l18-9.6Z" fill="#2a463c"/>
+        <path d="M22 22v19.2M4 12.4 22 22l18-9.6" fill="none" stroke="#e9dfc9" stroke-width="0.85" stroke-linejoin="round" opacity=".7"/>
+      </svg>
+    </div>
+    <div class="auth-card" id="authCard">
+      <form id="loginForm" autocomplete="on">
+        <h2>登录</h2>
+        <label class="auth-field" for="loginUsername">游戏内 ID
+          <input id="loginUsername" name="username" type="text" maxlength="24" autocomplete="username" spellcheck="false" required>
+        </label>
+        <label class="auth-field" for="loginPassword">密码
+          <input id="loginPassword" name="password" type="password" maxlength="100" autocomplete="current-password" required>
+        </label>
+        <div class="auth-error" id="loginError" hidden></div>
+        <button class="auth-submit" id="loginSubmit" type="submit">登录</button>
+      </form>
+    </div>
+  </div>
+</section>
+
+<div class="app-view" id="appView" hidden>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 44 44" aria-hidden="true">
+        <path d="M22 2.8 40 12.4v19.2L22 41.2 4 31.6V12.4Z" fill="#192923" stroke="#efe5cf" stroke-width="1.4" stroke-linejoin="round"/>
+        <path d="M22 2.8 40 12.4 22 22 4 12.4Z" fill="#f1b453"/>
+        <path d="M4 12.4 22 22v19.2L4 31.6Z" fill="#3c5b4e"/>
+        <path d="M40 12.4 22 22v19.2l18-9.6Z" fill="#2a463c"/>
+        <path d="M22 22v19.2M4 12.4 22 22l18-9.6" fill="none" stroke="#e9dfc9" stroke-width="1.15" stroke-linejoin="round" opacity=".7"/>
+      </svg>
+      <div class="brand-text">
+        <div class="brand-title">东北小巴黎规划台</div>
+        <div class="brand-sub">CO-OP PLANNING · REVIEW · ACCEPTANCE</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="sync-chip" id="syncChip" title="与服务器同步状态"><i></i><span id="syncText">已同步</span></span>
+      <button class="tb-icon" id="btnRefresh" title="立即刷新" aria-label="立即刷新">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.4 6.4"/><path d="M20 4v7h-7"/></svg>
+      </button>
+      <div class="user-chip" title="当前登录用户">
+        <span class="user-avatar" id="userAvatar">管</span>
+        <span class="user-info"><b id="userDisplay">管理员</b><small id="userHandle">@admin</small></span>
+        <span class="role-badge" id="roleBadge">管理员</span>
+      </div>
+      <button class="tb-icon" id="btnPassword" title="修改密码" aria-label="修改密码">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8.5" cy="15.5" r="4"/><path d="m11.3 12.7 8.2-8.2M15.5 8.5l2.5 2.5M18 6l2 2"/></svg>
+      </button>
+      <button class="tb-btn" id="btnLogout" title="退出登录">退出</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="stage" id="stage" aria-label="规划地图">
+      <canvas id="gl" aria-label="东北小巴黎规划地图"></canvas>
+      <div class="toolrail" id="toolrail" role="toolbar" aria-label="绘图工具">
+        <button class="tool-btn is-active" data-tool="select" aria-label="选择 (V)" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 3.5 18.5 11l-6.2 1.8-2.8 5.7z"/></svg>
+          <span class="tool-tip"><b>选择 / 查看</b><kbd>V</kbd></span>
+        </button>
+        <button class="tool-btn" data-tool="pan" aria-label="平移 (H)" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20"/><path d="m9 5 3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/></svg>
+          <span class="tool-tip"><b>平移画布</b><kbd>H</kbd></span>
+        </button>
+        <span class="rail-sep" aria-hidden="true"></span>
+        <button class="tool-btn" data-tool="building" aria-label="规划建筑 (B)" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V10l7-5 7 5v11"/><path d="M9.5 21v-6h5v6"/><path d="M9.4 11.5h1.1M13.5 11.5h1.1"/></svg>
+          <span class="tool-tip"><b>规划建筑 · 图钉</b><kbd>B</kbd></span>
+        </button>
+        <button class="tool-btn" data-tool="road" aria-label="规划道路 (R)" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21 10 3M16 21 14 3"/><path d="M12 4v3M12 11v3M12 18v3"/></svg>
+          <span class="tool-tip"><b>规划道路</b><kbd>R</kbd></span>
+        </button>
+        <button class="tool-btn" data-tool="zone" aria-label="绘制区域 (Z，仅管理员)" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5 10 4l9 3.2L19 14l-7 6-8-4.2z"/><path d="M4 7.5 13 11l6-3.8M13 11v9"/></svg>
+          <span class="tool-tip"><b>绘制区域 · 仅管理员</b><kbd>Z</kbd></span>
+        </button>
+      </div>
+
+      <div class="optionsbar glass" id="optionsbar">
+        <div class="opt-lead">
+          <span class="opt-title" id="optTitle">选择</span>
+          <span class="opt-hint" id="optHint">点击图钉或道路查看详情</span>
+        </div>
+        <div class="opt-draft" id="optDraft" hidden>
+          <button class="mini-btn mini-primary" id="btnDraftDone" type="button">完成 <kbd>Enter</kbd></button>
+          <button class="mini-btn" id="btnDraftCancel" type="button">取消 <kbd>Esc</kbd></button>
+        </div>
+      </div>
+
+      <div class="viewbar glass" role="group" aria-label="视图控制">
+        <div class="north-chip" title="地图方向：上北下南"><span class="north-arrow">↑</span><span>N</span></div>
+        <button class="vb-btn" id="btnGrid" aria-pressed="true" title="显示 / 隐藏 16 格辅助网格 (G)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1.6"/><path d="M4 9.33h16M4 14.66h16M9.33 4v16M14.66 4v16"/></svg><span>网格</span>
+        </button>
+        <button class="vb-btn" id="btnTilt" aria-pressed="false" title="切换立体视角">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 20.2 7.4v9.2L12 21.2 3.8 16.6V7.4z"/><path d="M3.8 7.4 12 12l8.2-4.6M12 12v9.2"/></svg><span>立体</span>
+        </button>
+        <button class="vb-btn admin-only vb-undo" id="btnUndo" title="撤销 (Ctrl+Z)" aria-label="撤销" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/></svg></button>
+        <button class="vb-btn admin-only vb-undo" id="btnRedo" title="重做 (Ctrl+Y)" aria-label="重做" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0-6 6v3"/></svg></button>
+        <button class="vb-btn admin-only" id="btnBaseMap" title="更换底图（仅管理员）">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 3.5 3.5L16 12l4 4"/></svg><span>底图</span>
+        </button>
+        <div class="vb-zoom" role="group" aria-label="缩放">
+          <button id="btnZoomOut" aria-label="缩小" title="缩小">−</button>
+          <button id="btnZoomFit" title="适应整张地图 (F)"><span id="zoomReadTop">56%</span></button>
+          <button id="btnZoomIn" aria-label="放大" title="放大">+</button>
+        </div>
+      </div>
+
+      <div class="statusbar">
+        <div class="status-group glass">
+          <span class="coord" title="指针所在位置的 Minecraft 坐标（按默认比例估算）"><i>X</i><b id="coordX">—</b><i>Z</i><b id="coordZ">—</b></span>
+          <span class="status-rule"></span>
+          <span id="scaleRead">1 格 ≈ 4.32 px</span>
+        </div>
+        <div class="status-group status-right glass">
+          <span class="status-hint" id="statusHint">滚轮缩放 · 右键 / 空格拖动平移</span>
+        </div>
+      </div>
+
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </section>
+
+    <aside class="sidebar" aria-label="规划清单与详情">
+      <div class="sidebar-body" id="sidebarBody"></div>
+    </aside>
+  </main>
+</div>
+
+<dialog class="modal modal-small" id="itemDialog">
+  <form id="itemForm" novalidate>
+    <div class="modal-head">
+      <div>
+        <div class="eyebrow" id="itemDialogEyebrow">NEW PLANNING</div>
+        <h2 id="itemDialogTitle">提交规划</h2>
+      </div>
+      <button type="button" class="modal-x" id="itemDialogX" aria-label="关闭">×</button>
+    </div>
+    <p class="dialog-sub" id="itemDialogSub"></p>
+    <div class="field">
+      <label for="itemName">名称 <span>必填</span></label>
+      <input id="itemName" type="text" maxlength="40" autocomplete="off" placeholder="例如：北门铁匠铺 / 北门主路…">
+    </div>
+    <div class="field">
+      <label for="itemPurpose">用途 / 说明 <span>可选</span></label>
+      <textarea id="itemPurpose" rows="3" maxlength="200" placeholder="用来做什么？例如：加工工具、居住、连接北门…"></textarea>
+    </div>
+    <div class="field">
+      <label id="itemCategoryLabel">图例类别 <span>选择颜色对应的类别</span></label>
+      <div class="cat-choice-grid" id="itemCategoryChoices" role="radiogroup" aria-labelledby="itemCategoryLabel"></div>
+      <p class="field-help" id="itemCategoryHelp">白色 = 规划中，红色 = 建设中。审批通过时，类别「规划中」会自动切换为「建设中」。</p>
+    </div>
+    <div class="field admin-only" id="itemLabelScaleField" hidden>
+      <label for="itemLabelScale">标签大小 <span>30%–200%，图钉和卡片一起缩放</span></label>
+      <input id="itemLabelScale" type="number" min="30" max="200" step="5" value="100" inputmode="decimal">
+    </div>
+    <div class="field admin-only" id="itemLabelSideField" hidden>
+      <label for="itemLabelSide">标签位置</label>
+      <select id="itemLabelSide"><option value="auto">自动</option><option value="left">在左</option><option value="right">在右</option></select>
+    </div>
+    <div class="field admin-only" id="itemRoadWidthField" hidden>
+      <label for="itemRoadWidth">道路宽度 <span>画布像素，4–100</span></label>
+      <input id="itemRoadWidth" type="number" min="4" max="100" step="1" value="24" inputmode="decimal">
+    </div>
+    <div class="cal-error" id="itemDialogError" role="alert" hidden></div>
+    <div class="modal-actions">
+      <button type="button" class="modal-btn" id="itemDialogCancel">取消</button>
+      <button type="submit" class="modal-btn modal-primary" id="itemDialogSubmit">提交审批</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="modal modal-small" id="noteDialog">
+  <div class="modal-head">
+    <div><div class="eyebrow" id="noteEyebrow">NOTE</div><h2 id="noteTitle">填写说明</h2></div>
+    <button type="button" class="modal-x" id="noteX" aria-label="关闭">×</button>
+  </div>
+  <p class="dialog-sub" id="noteHint"></p>
+  <div class="field"><label for="noteInput" id="noteLabel">说明</label><textarea id="noteInput" rows="3" maxlength="200"></textarea></div>
+  <div class="cal-error" id="noteError" role="alert" hidden></div>
+  <div class="modal-actions">
+    <button type="button" class="modal-btn" id="noteCancel">取消</button>
+    <button type="button" class="modal-btn modal-primary" id="noteConfirm">确认</button>
+  </div>
+</dialog>
+
+<dialog class="modal modal-small" id="passwordDialog">
+  <form id="passwordForm" novalidate>
+    <div class="modal-head">
+      <div><div class="eyebrow">ACCOUNT SECURITY</div><h2>修改密码</h2></div>
+      <button type="button" class="modal-x" id="passwordX" aria-label="关闭">×</button>
+    </div>
+    <div class="field"><label for="pwCurrent">当前密码</label><input id="pwCurrent" type="password" maxlength="100" autocomplete="current-password"></div>
+    <div class="field"><label for="pwNew">新密码 <span>至少 6 位</span></label><input id="pwNew" type="password" maxlength="100" autocomplete="new-password"></div>
+    <div class="field"><label for="pwConfirm">再次输入新密码</label><input id="pwConfirm" type="password" maxlength="100" autocomplete="new-password"></div>
+    <div class="cal-error" id="pwError" role="alert" hidden></div>
+    <div class="modal-actions">
+      <button type="button" class="modal-btn" id="pwCancel">取消</button>
+      <button type="submit" class="modal-btn modal-primary" id="pwSubmit">修改密码</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="modal modal-small" id="legendDialog">
+  <form id="legendForm" novalidate>
+    <div class="modal-head">
+      <div><div class="eyebrow">COLOR LEGEND</div><h2>图例类别设置</h2></div>
+      <button type="button" class="modal-x" id="legendX" aria-label="关闭">×</button>
+    </div>
+    <p class="dialog-sub">颜色是固定的图例色，可以在这里改每个颜色对应的类别名称（最多 12 个字）。修改后所有用户创建规划时都会看到新名称。</p>
+    <div class="legend-editor" id="legendEditor"></div>
+    <div class="cal-error" id="legendError" role="alert" hidden></div>
+    <div class="modal-actions">
+      <button type="button" class="modal-btn" id="legendCancel">取消</button>
+      <button type="submit" class="modal-btn modal-primary" id="legendSave">保存图例</button>
+    </div>
+  </form>
+</dialog>
+
+
+<dialog class="modal modal-small" id="createAccountDialog">
+  <form id="createAccountForm" novalidate>
+    <div class="modal-head">
+      <div><div class="eyebrow">NEW ACCOUNT</div><h2>新建账号</h2></div>
+      <button type="button" class="modal-x" id="createAccountX" aria-label="关闭">×</button>
+    </div>
+    <p class="dialog-sub">账号就是玩家的游戏内 ID；初始密码由管理员设置，玩家登录后可以自己修改。</p>
+    <div class="field"><label for="createAccountUsername">游戏内 ID <span>2–24 个字符</span></label><input id="createAccountUsername" type="text" maxlength="24" autocomplete="off" spellcheck="false" placeholder="例如：Steve"></div>
+    <div class="field"><label for="createAccountPassword">初始密码 <span>至少 6 位</span></label><input id="createAccountPassword" type="text" maxlength="100" autocomplete="off" spellcheck="false"></div>
+    <div class="field"><label for="createAccountRole">账号角色</label><select id="createAccountRole"><option value="user">普通用户</option><option value="admin">管理员</option></select></div>
+    <div class="cal-error" id="createAccountError" role="alert" hidden></div>
+    <div class="modal-actions">
+      <button type="button" class="modal-btn" id="createAccountCancel">取消</button>
+      <button type="submit" class="modal-btn modal-primary" id="createAccountSubmit">创建账号</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="modal modal-small" id="resetPasswordDialog">
+  <form id="resetPasswordForm" novalidate>
+    <div class="modal-head">
+      <div><div class="eyebrow">RESET PASSWORD</div><h2>重置密码</h2></div>
+      <button type="button" class="modal-x" id="resetPasswordX" aria-label="关闭">×</button>
+    </div>
+    <p class="dialog-sub" id="resetPasswordSub"></p>
+    <div class="field"><label for="resetNewPassword">新密码 <span>至少 6 位</span></label><input id="resetNewPassword" type="text" maxlength="100" autocomplete="off" spellcheck="false"></div>
+    <div class="cal-error" id="resetPasswordError" role="alert" hidden></div>
+    <div class="modal-actions">
+      <button type="button" class="modal-btn" id="resetPasswordCancel">取消</button>
+      <button type="submit" class="modal-btn modal-primary" id="resetPasswordSubmit">保存新密码</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="modal modal-small" id="baseMapDialog">
+  <form id="baseMapForm" novalidate>
+    <div class="modal-head">
+      <div><div class="eyebrow">MAP BASE</div><h2>更换底图</h2></div>
+      <button type="button" class="modal-x" id="baseMapX" aria-label="关闭">×</button>
+    </div>
+    <p class="dialog-sub">仅管理员可以更换。支持 PNG / JPG / WebP，最大 12 MB。新底图铺满地图画布，已有标注位置保持不变。</p>
+    <div class="field"><label for="baseMapInput">选择本地图片</label><input id="baseMapInput" type="file" accept="image/png,image/jpeg,image/webp"></div>
+    <p class="field-help" id="baseMapInfo"></p>
+    <div class="cal-error" id="baseMapError" role="alert" hidden></div>
+    <div class="modal-actions modal-actions-split">
+      <button type="button" class="modal-btn modal-btn-danger" id="baseMapRestore">恢复默认底图</button>
+      <div class="modal-actions-right">
+        <button type="button" class="modal-btn" id="baseMapCancel">取消</button>
+        <button type="submit" class="modal-btn modal-primary" id="baseMapSubmit">上传并更换</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<script src="vendor/three.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
