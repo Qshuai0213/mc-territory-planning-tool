@@ -200,6 +200,37 @@ function adminTabsHtml() {
   return tabBtnHtml('queue', '待我处理', queueCount()) + tabBtnHtml('all', '全部事项', server.items.length) + tabBtnHtml('accounts', '账号', server.users.length);
 }
 
+function renderAccounts() {
+  const users = (server.users || []).slice().sort(function (a, b) {
+    const ra = a.role === 'admin' ? 0 : 1, rb = b.role === 'admin' ? 0 : 1;
+    if (ra !== rb) return ra - rb;
+    return String(a.createdAt || '').localeCompare(String(b.createdAt || '')) || String(a.username).localeCompare(String(b.username));
+  });
+  let html = '<div class="side-head"><div><div class="eyebrow">ACCOUNTS</div><h2>账号管理</h2></div></div>';
+  html += '<div class="side-tabs">' + adminTabsHtml() + '</div>';
+  html += '<p class="side-desc">目前所有账号都在这里。新建账号时，游戏内 ID 就是登录账号，初始密码由管理员设置。</p>';
+  html += '<button type="button" class="account-new-btn" data-account-action="new">＋ 新建账号</button>';
+  html += '<div class="account-list">';
+  for (let i = 0; i < users.length; i++) {
+    const u = users[i];
+    const isMe = !!(server.me && server.me.id === u.id);
+    const count = server.items.filter(function (it) { return it.createdBy === u.id; }).length;
+    const created = u.createdAt ? fmtDateTime(u.createdAt) : '—';
+    html += '<div class="account-card">' +
+      '<div class="account-avatar">' + esc(firstChar(u.displayName || u.username)) + '</div>' +
+      '<div class="account-main"><div class="account-top"><b class="account-name">' + esc(u.username) + '</b>' +
+      '<span class="account-role' + (u.role === 'admin' ? ' is-admin' : '') + '">' + (u.role === 'admin' ? '管理员' : '普通用户') + '</span>' +
+      (isMe ? '<span class="account-you">当前登录</span>' : '') + '</div>' +
+      '<div class="account-sub">' + (u.displayName && u.displayName !== u.username ? '显示名：' + esc(u.displayName) : '游戏内 ID') + '</div>' +
+      '<div class="account-meta">创建 ' + esc(created) + ' · 规划标注 ' + count + ' 条</div>' +
+      (!isMe ? '<button type="button" class="account-reset-btn" data-account-action="reset" data-user-id="' + esc(u.id) + '">重置密码</button>' : '') +
+      '</div></div>';
+  }
+  html += '</div>';
+  html += '<p class="side-tip">账号由管理员统一开通。玩家登录后，可以用右上角的钥匙修改自己的密码。</p>';
+  byId('sidebarBody').innerHTML = html;
+}
+
 function renderList() {
   const admin = isAdmin();
   if (admin && activeTab === 'accounts') { renderAccounts(); return; }
