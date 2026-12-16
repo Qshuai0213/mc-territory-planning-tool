@@ -24,6 +24,7 @@ node server.mjs
   - 第一次启动前可以设环境变量 `ADMIN_PASSWORD` 换掉初始密码。
 - **普通用户**：不再开放自助注册。管理员登录后点右栏「账号」→「＋ 新建账号」，填玩家的**游戏内 ID**（就是登录账号）和初始密码即可开户；管理员也可以查看目前所有账号、给其他账号重置密码。
 - 玩家在登录页只填「游戏内 ID」和密码。登录后可以用右上角钥匙改自己的密码。
+- **访客阅览（只读模式）**：登录页点击「访客阅览」即可无需登录进入；不能提交、编辑、拖动/缩放、上传、删除、审批或管理账号。页面隐藏工具栏、撤销/重做、底图管理、图例编辑、密码和账号入口，只保留地图平移缩放、图例/详情/建筑情况图片大图等查看操作。访客状态用 `sessionStorage` 保存在当前标签页，刷新仍保持访客；点「退出访客」返回登录页。服务端只开放明确的公开只读接口，所有匿名写请求返回 401。
 - 同一浏览器会共用登录状态；想同时看管理员和普通用户，建议一个用普通窗口、一个用无痕窗口 / 另一个浏览器。
 
 > 默认密码只适合本机 / 可信局域网试用。要放到公网，请先改管理员密码、放在 HTTPS 反向代理后面，并做好数据备份。
@@ -192,7 +193,8 @@ mc-plan-website/
 - 管理员：`POST /api/legend`（改图例名称）、`POST /api/import-legacy`（导入旧版工程）
 - `POST /api/items` — 普通用户只能提交建筑（必须带圈选范围 `range:{rx,ry}` 和 `targetCategoryId`；强制 `categoryId:'planning'`、`labelScale:0.4`、待审批）；管理员可创建建筑、道路、区域（区域 `status:'zoning'`），并可设置标签大小/位置/道路宽度，创建后立即生效
 - `PATCH /api/items/:id` — 修改名称/用途（提交人仅待审批/驳回；管理员任意）；普通提交人可以修改自己待审批/驳回条目的 `targetCategoryId`；管理员可改 `categoryId`、标签大小、标签位置、道路宽度，以及通过 `x/y` 或 `points` 移动建筑/道路/区域
-- `GET /api/items/:id/image` — 读取建筑情况图片（需登录）；`POST /api/items/:id/image` — 原始二进制上传/替换单张图片（PNG/JPG/WebP，≤12MB；管理员任意建筑，普通用户仅自己待审批/驳回的建筑）；`DELETE /api/items/:id/image` — 移除图片（权限同上）
+- `GET /api/public-state` / `GET /api/public-rev` — 无需登录的公开只读快照与版本号，供访客阅览；只返回公开账号字段、图例、底图和规划数据，不含会话或凭据
+- `GET /api/items/:id/image` — 读取建筑情况图片（登录用户和访客均可查看）；`POST /api/items/:id/image` — 原始二进制上传/替换单张图片（PNG/JPG/WebP，≤12MB；须登录，管理员任意建筑，普通用户仅自己待审批/驳回的建筑）；`DELETE /api/items/:id/image` — 移除图片（权限同上）
 - `POST /api/items/:id/restore` — 管理员撤销/重做创建或删除时恢复条目快照
 - `DELETE /api/items/:id` — 删除（管理员；提交人仅待审批/驳回）
 - `POST /api/items/:id/actions` — `resubmit` / `request_acceptance` / `approve` / `reject` / `accept_completion` / `reject_completion` / `admin_set_status`。普通用户建筑审批通过后保留 `range`，施工期间在图上显示「施工区域」；验收通过或设为 `completed` 时切换为目标建筑类别并删除 `range`，施工区域消失。区域 `zone` 不接受这些流程动作。

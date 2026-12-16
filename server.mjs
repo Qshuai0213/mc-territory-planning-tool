@@ -241,6 +241,11 @@ function mapBaseInfo() {
     uploadedAt: bm.uploadedAt || '', uploadedBy: bm.uploadedBy || ''
   };
 }
+const GUEST_USER = { id: '__guest__', username: 'guest', displayName: '访客', role: 'guest', createdAt: null };
+function stateForGuest() {
+  // 访客仅拿到只读快照：公开事项、图例、底图和用于显示提交人的公开账号信息；不涉及会话或凭据。
+  return { rev: data.rev, serverTime: nowIso(), me: Object.assign({}, GUEST_USER), users: data.users.map(publicUser), legend: data.legend, baseMap: mapBaseInfo(), items: data.items.map(function (i) { return i; }) };
+}
 function stateFor(user) {
   return {
     rev: data.rev,
@@ -486,7 +491,7 @@ function canEditItemImage(user, item) {
   return item.createdBy === user.id && (item.status === 'pending' || item.status === 'rejected');
 }
 function serveItemImage(req, res, id) {
-  requireUser(req);
+  // 建筑情况图片属于公开只读数据，访客也可查看；上传 / 删除仍单独校验登录与权限。
   const item = findItem(id);
   const img = item.image;
   const fp = img && img.file ? path.join(ITEM_IMAGE_DIR, path.basename(img.file)) : '';
@@ -852,6 +857,8 @@ async function handleApi(req, res, url) {
   const p = url.pathname;
   const method = req.method || 'GET';
   if (p === '/api/health' && method === 'GET') return sendJson(res, 200, { ok: true, rev: data.rev, now: nowIso() });
+  if (p === '/api/public-rev' && method === 'GET') return sendJson(res, 200, { ok: true, rev: data.rev });
+  if (p === '/api/public-state' && method === 'GET') return sendJson(res, 200, stateForGuest());
   if (p === '/api/rev' && method === 'GET') {
     const revUser = currentUser(req);
     if (!revUser) throw new HttpError(401, '请先登录');

@@ -115,6 +115,7 @@ function fmtShort(iso) {
 }
 function fmtClock(d) { return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
 function isAdmin() { return !!(server.me && server.me.role === 'admin'); }
+function isGuest() { return !!(server.me && server.me.role === 'guest'); }
 function isMine(item) { return !!(server.me && item.createdBy === server.me.id); }
 function isPublicStatus(s) { return s === 'in_progress' || s === 'acceptance_pending' || s === 'completed' || s === 'imported' || s === 'zoning'; }
 function getUser(id) { return usersById.get(id) || { id: id, username: 'unknown', displayName: '未知用户', role: 'user' }; }
@@ -284,20 +285,26 @@ function renderAccounts() {
 
 function renderList() {
   const admin = isAdmin();
+  const guest = !admin && isGuest();
   if (admin && activeTab === 'accounts') { renderAccounts(); return; }
   const items = listForTab();
-  let html = '<div class="side-head"><div><div class="eyebrow">' + (admin ? 'REVIEW DESK' : 'PLANNING NOTES') + '</div><h2>' + (admin ? '审批与验收' : '规划清单') + '</h2></div></div>';
+  let html = '<div class="side-head"><div><div class="eyebrow">' + (admin ? 'REVIEW DESK' : (guest ? 'READ ONLY' : 'PLANNING NOTES')) + '</div><h2>' + (admin ? '审批与验收' : (guest ? '规划概览' : '规划清单')) + '</h2></div></div>';
   if (admin) {
     html += '<div class="side-tabs">' + adminTabsHtml() + '</div>';
     html += '<p class="side-desc">' + (activeTab === 'queue' ? '待审批和待验收的申请都会出现在这里。点条目查看提交人，并通过、驳回、验收或直接设置。' : '服务器上的全部规划与历史记录。点条目查看提交人、经过，也可以修改或删除。') + '</p>';
+  } else if (guest) {
+    html += '<p class="side-desc">访客阅览模式：可查看全部规划、区域与建筑情况图片；不能提交、编辑、上传、审批或管理账号。</p>';
   } else {
     html += '<div class="side-tabs">' + tabBtnHtml('all', '规划总览', server.items.length) + tabBtnHtml('mine', '我的提交', myCount()) + '</div>';
     html += '<p class="side-desc">' + (activeTab === 'mine' ? '你提交过的规划，以及对应的审批 / 验收进度。驳回后可修改并重新提交。' : '地图上所有玩家提交的规划都能看到（包括待审批、已驳回的规划）。点左侧「规划建筑」工具，按住鼠标拖动圈出大概位置，即可提交新建筑规划。') + '</p>';
   }
   if (items.length === 0) {
-    html += '<div class="empty-note"><h3>' + (admin ? (activeTab === 'queue' ? '暂时没有待处理的申请' : '还没有任何事项') : (activeTab === 'mine' ? '你还没有提交过规划' : '地图上还没有任何规划')) + '</h3>' +
-      (admin ? (activeTab === 'queue' ? '普通用户提交规划或申请验收后，会出现在这里。' : '在「账号」里开一个普通用户账号，让他提交第一份规划吧。') :
-        (activeTab === 'mine' ? '选左侧「规划建筑」工具，在地图上按住拖动圈出范围、选择想成为的建筑类别后提交。' : '成为第一个提交规划的人吧——用左侧「规划建筑」工具圈出第一处规划的大概位置。')) + '</div>';
+    let emptyTitle = '', emptyText = '';
+    if (admin) { emptyTitle = activeTab === 'queue' ? '暂时没有待处理的申请' : '还没有任何事项'; emptyText = activeTab === 'queue' ? '普通用户提交规划或申请验收后，会出现在这里。' : '在「账号」里开一个普通用户账号，让他提交第一份规划吧。'; }
+    else if (guest) { emptyTitle = '地图上还没有规划'; emptyText = '访客只能浏览，暂时没有可查看的规划内容。'; }
+    else if (activeTab === 'mine') { emptyTitle = '你还没有提交过规划'; emptyText = '选左侧「规划建筑」工具，在地图上按住拖动圈出范围、选择想成为的建筑类别后提交。'; }
+    else { emptyTitle = '地图上还没有任何规划'; emptyText = '成为第一个提交规划的人吧——用左侧「规划建筑」工具圈出第一处规划的大概位置。'; }
+    html += '<div class="empty-note"><h3>' + emptyTitle + '</h3>' + emptyText + '</div>';
   } else if (admin && activeTab === 'queue') {
     const pending = items.filter(function (i) { return i.status === 'pending'; });
     const accepting = items.filter(function (i) { return i.status === 'acceptance_pending'; });
@@ -306,7 +313,7 @@ function renderList() {
   } else {
     html += '<div class="items-list">' + items.map(itemCardHtml).join('') + '</div>';
   }
-  html += '<p class="side-tip">' + (admin ? '管理员可以审批、验收、直接设置状态或删除；所有操作都会写入经过记录。' : '普通用户提交默认「规划中」；审批通过后变「建设中…」，圈选范围标为施工区域；验收完成后变成所选建筑类别，施工区域消失。') + '</p>';
+  html += '<p class="side-tip">' + (admin ? '管理员可以审批、验收、直接设置状态或删除；所有操作都会写入经过记录。' : (guest ? '访客模式为只读浏览：工具、提交、编辑、上传、审批和账号管理均已关闭，服务端也会拒绝写操作。' : '普通用户提交默认「规划中」；审批通过后变「建设中…」，圈选范围标为施工区域；验收完成后变成所选建筑类别，施工区域消失。')) + '</p>';
   byId('sidebarBody').innerHTML = html;
 }
 
@@ -402,6 +409,8 @@ function detailActionHtml(item) {
     } else if (item.status === 'completed') {
       h += '<p class="readonly-note">这个规划已经通过验收，建设完毕。</p>';
     }
+  } else if (isGuest()) {
+    h += '<p class="readonly-note">访客阅览模式：仅可查看规划详情和建筑情况图片，不能编辑、上传、审批或删除。</p>';
   } else {
     h += '<p class="readonly-note">这是其他人的规划，只有提交人和管理员可以操作。</p>';
   }
@@ -496,14 +505,17 @@ function renderTopLegend() {
 }
 function renderUserChrome() {
   const u = server.me; if (!u) return;
+  const guest = u.role === 'guest';
   renderTopLegend();
   byId('userAvatar').textContent = firstChar(u.displayName);
   byId('userDisplay').textContent = u.displayName;
-  byId('userHandle').textContent = '@' + u.username;
+  byId('userHandle').textContent = guest ? '只读浏览' : '@' + u.username;
   const role = byId('roleBadge');
-  role.textContent = u.role === 'admin' ? '管理员' : '普通用户';
-  role.className = 'role-badge ' + (u.role === 'admin' ? 'role-admin' : 'role-user');
+  role.textContent = u.role === 'admin' ? '管理员' : (guest ? '访客' : '普通用户');
+  role.className = 'role-badge ' + (u.role === 'admin' ? 'role-admin' : (guest ? 'role-guest' : 'role-user'));
   document.body.classList.toggle('is-admin', u.role === 'admin');
+  document.body.classList.toggle('is-guest', guest);
+  const lo = byId('btnLogout'); if (lo) { lo.textContent = guest ? '退出访客' : '退出'; lo.title = guest ? '退出访客模式，返回登录页' : '退出登录'; }
 }
 
 function applyServerState(st, opts) {
@@ -649,7 +661,8 @@ function updateOptionsBar() {
   const t = byId('optTitle'), h = byId('optHint');
   if (t) t.textContent = meta.title;
   let hint = meta.hint;
-  if (currentTool === 'select' && isAdmin()) hint = selectedResizableZone() ? '区域已选中：拖动四角或边中点调整大小，拖动内部移动位置 · Ctrl+Z 可撤销' : '点击图钉、道路或区域查看详情 · 拖动可移动位置';
+  if (currentTool === 'select' && isGuest()) hint = '访客阅览模式：点击图钉、道路或区域查看详情 · 拖动空白处平移，滚轮缩放';
+  else if (currentTool === 'select' && isAdmin()) hint = selectedResizableZone() ? '区域已选中：拖动四角或边中点调整大小，拖动内部移动位置 · Ctrl+Z 可撤销' : '点击图钉、道路或区域查看详情 · 拖动可移动位置';
   if (currentTool === 'building' && !isAdmin()) hint = '在地图上按住鼠标从一角拖到另一角，圈出大概位置；松开后填写名称并选择想成为的建筑类别';
   if (areaDraft) hint = '正在圈选大概位置：松开鼠标确认范围 · Esc 取消';
   if (currentTool === 'measure') {
@@ -1576,6 +1589,7 @@ function backToList() {
 }
 function setTool(tool) {
   if (!TOOL_META[tool]) return;
+  if (isGuest() && tool !== 'select') return;
   if ((tool === 'road' || tool === 'zone') && !isAdmin()) return;
   if (tool === currentTool && !roadDraft) return;
   if (roadDraft) roadDraft = null;
@@ -2512,7 +2526,7 @@ function showAuth(message) {
   stopPolling();
   clearUndoHistory();
   byId('authView').hidden = false; byId('appView').hidden = true;
-  document.body.classList.remove('is-admin');
+  document.body.classList.remove('is-admin', 'is-guest');
   const err = byId('loginError');
   if (message) { err.textContent = message; err.hidden = false; } else err.hidden = true;
 }
@@ -2528,10 +2542,13 @@ async function refreshState(manual) {
   if (manual) setSyncState('ok', '同步中…');
   try {
     // 后台轮询只取极小的版本号；有变化才拉取完整状态，空闲时几乎不传数据。
-    const revInfo = await api('/rev');
+    // 访客只使用明确的公开只读接口，不触碰任何登录态接口。
+    const revPath = isGuest() ? '/public-rev' : '/rev';
+    const statePath = isGuest() ? '/public-state' : '/state';
+    const revInfo = await api(revPath);
     if (!server.me) return;
     if (server.rev === sentRev && revInfo.rev !== server.rev) {
-      const st = await api('/state');
+      const st = await api(statePath);
       if (!server.me) return;
       if (server.rev === sentRev && st.rev !== server.rev) applyServerState(st);
     }
@@ -2547,7 +2564,8 @@ function expireSession(message) {
   document.querySelectorAll('dialog[open]').forEach(function (d) { try { d.close(); } catch (err) {} });
   server = { rev: -1, me: null, users: [], items: [] }; usersById = new Map();
   selectedId = null; roadDraft = null; areaDraft = null; measureDraft = null; measureResult = null; currentTool = 'select'; panDrag = null; moveDrag = null; zoneResizeDrag = null; spaceDown = false;
-  document.body.classList.remove('is-admin');
+  try { sessionStorage.removeItem('mc_guest'); } catch (err) {}
+  document.body.classList.remove('is-admin', 'is-guest');
   scheduleOverlay(); updateCursor(null);
   showAuth(message || '登录已过期，请重新登录。');
 }
@@ -2573,6 +2591,7 @@ async function doLogin(e) {
   btn.disabled = true; btn.textContent = '登录中…';
   try {
     const st = await api('/login', { method: 'POST', body: { username: username, password: password } });
+    try { sessionStorage.removeItem('mc_guest'); } catch (err) {}
     await enterApp(st, true);
     byId('loginForm').reset();
   } catch (err) {
@@ -2580,13 +2599,27 @@ async function doLogin(e) {
   } finally { btn.disabled = false; btn.textContent = old; }
 }
 
+async function enterGuestMode() {
+  const btn = byId('guestEntry'); const errEl = byId('loginError');
+  if (btn) btn.disabled = true; if (errEl) errEl.hidden = true;
+  try {
+    const st = await api('/public-state');
+    try { sessionStorage.setItem('mc_guest', '1'); } catch (err) {}
+    await enterApp(st, true);
+  } catch (err) {
+    try { sessionStorage.removeItem('mc_guest'); } catch (e) {}
+    if (errEl) { errEl.textContent = '访客模式加载失败：' + (err.message || '请稍后重试'); errEl.hidden = false; }
+  } finally { if (btn) btn.disabled = false; }
+}
 async function doLogout() {
-  if (!window.confirm('确定退出登录吗？')) return;
-  try { await api('/logout', { method: 'POST' }); } catch (err) {}
+  const guest = isGuest();
+  if (!window.confirm(guest ? '确定退出访客模式，返回登录页吗？' : '确定退出登录吗？')) return;
+  if (!guest) { try { await api('/logout', { method: 'POST' }); } catch (err) {} }
+  try { sessionStorage.removeItem('mc_guest'); } catch (err) {}
   stopPolling();
   server = { rev: -1, me: null, users: [], items: [] }; usersById = new Map();
   selectedId = null; roadDraft = null; areaDraft = null; measureDraft = null; measureResult = null; currentTool = 'select'; panDrag = null; moveDrag = null; zoneResizeDrag = null; spaceDown = false;
-  document.body.classList.remove('is-admin');
+  document.body.classList.remove('is-admin', 'is-guest');
   document.querySelectorAll('dialog[open]').forEach(function (d) { try { d.close(); } catch (err) {} });
   byId('loginForm').reset(); byId('loginPassword').value = '';
   scheduleOverlay(); updateCursor(null);
@@ -2666,6 +2699,7 @@ function bindDialogs() {
 }
 function bindAuthEvents() {
   byId('loginForm').addEventListener('submit', doLogin);
+  byId('guestEntry').addEventListener('click', enterGuestMode);
 }
 function bindAppEvents() {
   const toolBtns = document.querySelectorAll('.tool-btn');
@@ -2738,6 +2772,21 @@ async function boot() {
   bindAuthEvents();
   bindDialogs();
   bindAppEvents();
+  let guestWanted = false;
+  try { guestWanted = sessionStorage.getItem('mc_guest') === '1'; } catch (err) {}
+  if (guestWanted) {
+    try {
+      const gst = await api('/public-state');
+      await enterApp(gst, true);
+      return;
+    } catch (err) {
+      try { sessionStorage.removeItem('mc_guest'); } catch (e) {}
+      if (err.status !== 404) {
+        showAuth(err.network ? '无法连接服务器：请确认网站服务已启动，然后刷新页面。' : '访客阅览加载失败：' + (err.message || '请刷新页面重试。'));
+        return;
+      }
+    }
+  }
   try {
     const st = await api('/state');
     await enterApp(st, true);

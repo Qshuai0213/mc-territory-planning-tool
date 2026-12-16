@@ -565,6 +565,12 @@ kbd {
 .auth-submit:disabled { opacity: .55; cursor: default; }
 .auth-terms { margin: 15px 0 0; padding-top: 12px; border-top: 1px solid rgba(30, 47, 36, .1); color: #8e917e; font-size: 10.5px; line-height: 1.65; }
 .auth-card [hidden] { display: none !important; }
+.auth-guest-sep { display: flex; align-items: center; gap: 10px; margin: 14px 0 10px; color: #959786; font-size: 10.5px; }
+.auth-guest-sep::before, .auth-guest-sep::after { content: ''; flex: 1; height: 1px; background: rgba(30, 47, 36, .12); }
+.auth-guest { width: 100%; min-height: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 7px 12px; border: 1px solid rgba(30, 48, 37, .18); border-radius: 11px; background: rgba(255, 253, 247, .55); color: #263c30; font-size: 12.5px; font-weight: 700; cursor: pointer; transition: background .15s, border-color .15s; }
+.auth-guest small { color: #7f8372; font-size: 10.5px; font-weight: 500; }
+.auth-guest:hover { background: #fffdf8; border-color: rgba(30, 48, 37, .34); }
+.auth-guest:disabled { opacity: .55; cursor: default; }
 
 /* ————— topbar extras ————— */
 .sync-chip { display: inline-flex; align-items: center; gap: 6px; padding: 0 4px; color: rgba(236, 229, 212, .58); font-size: 11px; white-space: nowrap; }
@@ -579,6 +585,9 @@ kbd {
 .user-info small { margin-top: 2px; color: rgba(235, 229, 211, .45); font-family: var(--font-mono); font-size: 9.5px; }
 .role-badge { padding: 2px 7px; border-radius: 999px; border: 1px solid rgba(239, 178, 79, .4); background: rgba(239, 178, 79, .1); color: #f2c472; font-size: 10px; white-space: nowrap; }
 .role-badge.role-user { border-color: rgba(120, 190, 160, .35); background: rgba(120, 190, 160, .08); color: #a9d3c1; }
+.role-badge.role-guest { border-color: rgba(190, 197, 188, .35); background: rgba(190, 197, 188, .1); color: #d5d8cf; }
+body.is-guest .toolrail { display: none !important; }
+body.is-guest #btnPassword { display: none !important; }
 body:not(.is-admin) .admin-only { display: none !important; }
 .tool-btn[data-tool="road"], .tool-btn[data-tool="zone"] { display: none; }
 body.is-admin .tool-btn[data-tool="road"], body.is-admin .tool-btn[data-tool="zone"] { display: grid; }
