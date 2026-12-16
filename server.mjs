@@ -1,7 +1,7 @@
 /**
  * 东北小巴黎规划台 — 零依赖 Node.js 服务器
  * 启动：node server.mjs  （默认 http://localhost:3210）
- * 可选环境变量：PORT / HOST / ADMIN_PASSWORD / ADMIN_USERNAME / ADMIN_DISPLAY_NAME / MC_DATA_FILE / MC_COOKIE_NAME
+ * 可选环境变量：PORT / HOST / ADMIN_PASSWORD / ADMIN_USERNAME / ADMIN_DISPLAY_NAME / MC_DATA_FILE / MC_COOKIE_NAME / MC_SITE_TITLE
  */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -22,6 +22,11 @@ const ADMIN_PASSWORD = String(process.env.ADMIN_PASSWORD || 'admin123456');
 const ADMIN_DISPLAY_NAME = String(process.env.ADMIN_DISPLAY_NAME || '管理员').trim() || '管理员';
 const SESSION_TTL = 30 * 24 * 3600 * 1000;
 const COOKIE_NAME = String(process.env.MC_COOKIE_NAME || 'mcplan_sid').replace(/[^A-Za-z0-9_-]/g, '') || 'mcplan_sid';
+const DEFAULT_SITE_TITLE = '东北小巴黎规划台';
+const SITE_TITLE = String(process.env.MC_SITE_TITLE || DEFAULT_SITE_TITLE).trim().slice(0, 40) || DEFAULT_SITE_TITLE;
+const SITE_MAP_TITLE = SITE_TITLE.endsWith('规划台') ? SITE_TITLE.slice(0, -3) + '规划地图' : SITE_TITLE + '地图';
+const htmlEsc = function (t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+const SITE_TITLE_HTML = htmlEsc(SITE_TITLE), SITE_MAP_TITLE_HTML = htmlEsc(SITE_MAP_TITLE);
 const MAP_W = 2296;
 const MAP_H = 1400;
 const MAX_BODY = 200 * 1024;
@@ -894,7 +899,9 @@ function serveStatic(req, res, url) {
   fs.stat(file, function (err, st) {
     if (err || !st.isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Not Found'); return; }
     const ext = path.extname(file).toLowerCase();
-    const etag = 'W/"' + st.size.toString(16) + '-' + Math.floor(st.mtimeMs).toString(16) + '"';
+    const etag = ext === '.html'
+      ? 'W/"html-' + st.size.toString(16) + '-' + Math.floor(st.mtimeMs).toString(16) + '-' + crypto.createHash('sha1').update(SITE_TITLE).digest('hex').slice(0, 8) + '"'
+      : 'W/"' + st.size.toString(16) + '-' + Math.floor(st.mtimeMs).toString(16) + '"';
     const lastModified = st.mtime.toUTCString();
     // 版本化静态资源（?v=...）可长期缓存；HTML 每次协商，其余资源走 ETag / Last-Modified 校验。
     const versioned = /[?&]v=/.test(url.search || '');
@@ -909,6 +916,22 @@ function serveStatic(req, res, url) {
     }
     const cacheHeaders = { 'Cache-Control': cacheControl, 'ETag': etag, 'Last-Modified': lastModified };
     if (notModified) { res.writeHead(304, cacheHeaders); res.end(); return; }
+    if (ext === '.html') {
+      fs.readFile(file, 'utf8', function (readErr, raw) {
+        if (readErr) { res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Read Error'); return; }
+        let html = raw;
+        if (SITE_TITLE_HTML !== DEFAULT_SITE_TITLE) {
+          html = html.replaceAll('东北小巴黎规划地图', SITE_MAP_TITLE_HTML).replaceAll('东北小巴黎规划台', SITE_TITLE_HTML);
+        }
+        const body = Buffer.from(html, 'utf8');
+        res.writeHead(200, Object.assign({
+          'Content-Type': MIME[ext] || 'text/html; charset=utf-8',
+          'Content-Length': body.length
+        }, cacheHeaders));
+        res.end(req.method === 'HEAD' ? undefined : body);
+      });
+      return;
+    }
     res.writeHead(200, Object.assign({
       'Content-Type': MIME[ext] || 'application/octet-stream',
       'Content-Length': st.size
@@ -934,7 +957,7 @@ const server = http.createServer(async function (req, res) {
 server.requestTimeout = 30000;
 server.headersTimeout = 35000;
 server.listen(PORT, HOST, function () {
-  console.log('东北小巴黎规划台已启动: http://localhost:' + PORT);
+  console.log(SITE_TITLE + '已启动: http://localhost:' + PORT);
   if (seededAdmin) console.log('管理员账号: ' + ADMIN_USERNAME + '  初始密码: ' + (process.env.ADMIN_PASSWORD ? '（使用 ADMIN_PASSWORD 环境变量）' : ADMIN_PASSWORD) + '  请登录后修改密码');
   console.log('数据文件: ' + DATA_FILE);
 });
