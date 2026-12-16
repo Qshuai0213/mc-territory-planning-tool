@@ -14,6 +14,7 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 const DATA_FILE = process.env.MC_DATA_FILE ? path.resolve(process.env.MC_DATA_FILE) : path.join(ROOT, 'data', 'store.json');
 const DATA_DIR = path.dirname(DATA_FILE);
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
+const ITEM_IMAGE_DIR = path.join(DATA_DIR, 'item-images');
 const PORT = Number(process.env.PORT || 3210);
 const HOST = process.env.HOST || '0.0.0.0';
 const ADMIN_USERNAME = String(process.env.ADMIN_USERNAME || 'admin').trim().toLowerCase() || 'admin';
@@ -25,6 +26,7 @@ const MAP_W = 2296;
 const MAP_H = 1400;
 const MAX_BODY = 200 * 1024;
 const MAX_MAP_BYTES = 12 * 1024 * 1024;
+const MAX_ITEM_IMAGE_BYTES = 12 * 1024 * 1024;
 
 const STATUS_LABEL = {
   pending: '待审批',
@@ -462,6 +464,57 @@ async function handleBaseMapReset(req, res) {
   if (oldFile) { try { fs.unlinkSync(path.join(UPLOAD_DIR, oldFile)); } catch (e) {} }
   sendJson(res, 200, stateFor(admin));
 }
+function canEditItemImage(user, item) {
+  if (!item || item.type !== 'building') return false;
+  if (user.role === 'admin') return true;
+  return item.createdBy === user.id && (item.status === 'pending' || item.status === 'rejected');
+}
+function serveItemImage(req, res, id) {
+  requireUser(req);
+  const item = findItem(id);
+  const img = item.image;
+  const fp = img && img.file ? path.join(ITEM_IMAGE_DIR, path.basename(img.file)) : '';
+  if (!fp || !fs.existsSync(fp)) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end('No item image'); return; }
+  const st = fs.statSync(fp);
+  res.writeHead(200, { 'Content-Type': img.mime || 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': 'private, no-cache', 'X-Content-Type-Options': 'nosniff' });
+  if (req.method === 'HEAD') { res.end(); return; }
+  fs.createReadStream(fp).pipe(res);
+}
+async function handleItemImageUpload(req, res, id) {
+  const user = requireUser(req);
+  const item = findItem(id);
+  if (item.type !== 'building') throw new HttpError(400, '只能为建筑上传情况图片');
+  if (!canEditItemImage(user, item)) throw new HttpError(403, '只有管理员，或待审批/已驳回建筑的提交人，可以上传情况图片');
+  const buf = await readBinaryBody(req, MAX_ITEM_IMAGE_BYTES);
+  if (!buf || buf.length < 32) throw new HttpError(400, '图片内容为空或不完整');
+  let ext = '', mime = '';
+  if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 && buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a) { ext = 'png'; mime = 'image/png'; }
+  else if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) { ext = 'jpg'; mime = 'image/jpeg'; }
+  else if (buf.length >= 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') { ext = 'webp'; mime = 'image/webp'; }
+  else throw new HttpError(400, '只支持 PNG、JPG 或 WebP 图片');
+  let originalName = '';
+  try { originalName = decodeURIComponent(String(req.headers['x-file-name'] || '')); } catch (e) { originalName = ''; }
+  originalName = path.basename(originalName).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 120) || ('建筑情况图片.' + ext);
+  fs.mkdirSync(ITEM_IMAGE_DIR, { recursive: true });
+  const fileName = 'item-' + Date.now() + '-' + crypto.randomBytes(6).toString('hex') + '.' + ext;
+  const dest = path.join(ITEM_IMAGE_DIR, fileName), tmp = dest + '.part-' + process.pid;
+  fs.writeFileSync(tmp, buf); fs.renameSync(tmp, dest);
+  item.image = { file: fileName, mime: mime, size: buf.length, version: Date.now(), originalName: originalName, uploadedAt: nowIso(), uploadedBy: user.username, uploadedByName: user.displayName };
+  addHistory(item, user, 'image_upload', '上传建筑情况图片');
+  bumpSave();
+  sendJson(res, 200, stateFor(user));
+}
+async function handleItemImageDelete(req, res, id) {
+  const user = requireUser(req);
+  const item = findItem(id);
+  if (item.type !== 'building') throw new HttpError(400, '只能移除建筑情况图片');
+  if (!canEditItemImage(user, item)) throw new HttpError(403, '只有管理员，或待审批/已驳回建筑的提交人，可以移除情况图片');
+  if (!item.image) return sendJson(res, 200, stateFor(user));
+  delete item.image;
+  addHistory(item, user, 'image_remove', '移除建筑情况图片');
+  bumpSave();
+  sendJson(res, 200, stateFor(user));
+}
 async function handleLogout(req, res) {
   clearSession(req, res);
   sendJson(res, 200, { ok: true });
@@ -760,6 +813,12 @@ async function handleRestoreItem(req, res, id) {
     base.labelSide = (s.labelSide === 'left' || s.labelSide === 'right') ? s.labelSide : 'auto';
     if (s.targetCategoryId !== undefined) base.targetCategoryId = validTargetCategoryId(s.targetCategoryId);
     if (s.range !== undefined && base.status !== 'completed') base.range = validRange(s.range);
+    if (s.image && typeof s.image === 'object' && s.image.file) {
+      const imgFile = path.basename(String(s.image.file));
+      if (fs.existsSync(path.join(ITEM_IMAGE_DIR, imgFile))) {
+        base.image = { file: imgFile, mime: String(s.image.mime || 'image/jpeg'), size: Number(s.image.size) || 0, version: Number(s.image.version) || Date.now(), originalName: String(s.image.originalName || '建筑情况图片').slice(0, 120), uploadedAt: String(s.image.uploadedAt || nowIso()), uploadedBy: String(s.image.uploadedBy || '') };
+      }
+    }
   } else {
     base.name = String(s.name == null ? '' : s.name).trim().slice(0, 40);
     base.points = validPoints(s.points);
@@ -793,6 +852,13 @@ async function handleApi(req, res, url) {
   if (p === '/api/legend' && method === 'POST') return await handleLegendUpdate(req, res);
   if (p === '/api/import-legacy' && method === 'POST') return await handleImportLegacy(req, res);
   if (p === '/api/items' && method === 'POST') return await handleCreateItem(req, res);
+  const im = p.match(/^\/api\/items\/([^/]+)\/image$/);
+  if (im) {
+    const imgId = decodeURIComponent(im[1]);
+    if (method === 'GET' || method === 'HEAD') return serveItemImage(req, res, imgId);
+    if (method === 'POST') return await handleItemImageUpload(req, res, imgId);
+    if (method === 'DELETE') return await handleItemImageDelete(req, res, imgId);
+  }
   const m = p.match(/^\/api\/items\/([^/]+)(?:\/(actions|restore))?$/);
   if (m) {
     const id = decodeURIComponent(m[1]);

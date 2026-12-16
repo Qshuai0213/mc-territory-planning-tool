@@ -48,6 +48,7 @@ let pollTimer = 0;
 let pollBusy = false;
 let lastSyncAt = null;
 let itemDialogCtx = null;
+let itemDialogImageFile = null, itemDialogImageObjectUrl = '', detailImageTargetId = '';
 let noteCtx = null;
 let currentHoverMap = null;
 let gridVisible = true;
@@ -159,6 +160,46 @@ async function api(path, opts) {
     err.status = res.status; err.data = data; throw err;
   }
   return data;
+}
+function itemImageUrl(item) {
+  return item && item.image ? '/api/items/' + encodeURIComponent(item.id) + '/image?v=' + encodeURIComponent(item.image.version || 0) : '';
+}
+function canManageItemImage(item) {
+  if (!item || item.type !== 'building' || !item.id) return false;
+  if (isAdmin()) return true;
+  return isMine(item) && (item.status === 'pending' || item.status === 'rejected');
+}
+function validateItemImageFile(file) {
+  if (!file) return '请选择一张建筑情况图片';
+  const type = String(file.type || '').toLowerCase();
+  const name = String(file.name || '').toLowerCase();
+  const typeOk = type === 'image/png' || type === 'image/jpeg' || type === 'image/jpg' || type === 'image/webp' || (type === '' && /\.(png|jpe?g|webp)$/.test(name));
+  if (!typeOk) return '只支持 PNG、JPG 或 WebP 图片';
+  if (file.size > 12 * 1024 * 1024) return '图片不能超过 12 MB，请压缩或换一张';
+  if (!(file.size > 0)) return '图片内容为空';
+  return '';
+}
+function fileSizeLabel(n) {
+  const size = Number(n) || 0;
+  if (size >= 1024 * 1024) return (size / 1024 / 1024).toFixed(1) + ' MB';
+  return Math.max(1, Math.round(size / 1024)) + ' KB';
+}
+async function apiUploadItemImage(itemId, file) {
+  let res;
+  try { res = await fetch('/api/items/' + encodeURIComponent(itemId) + '/image', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': file.type || 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name || '建筑情况图片') }, body: file }); }
+  catch (e) { const err = new Error('无法连接服务器，请确认网站服务正在运行'); err.network = true; throw err; }
+  let data = null; try { data = await res.json(); } catch (e) {}
+  if (!res.ok) { const err = new Error((data && data.error) || ('图片上传失败（' + res.status + '）')); err.status = res.status; err.data = data; throw err; }
+  return data;
+}
+function openImageViewer(item) {
+  if (!item || !item.image) return;
+  const d = byId('imageViewerDialog'); if (!d) return;
+  byId('imageViewerTitle').textContent = item.name || '建筑情况图片';
+  const img = item.image;
+  byId('imageViewerMeta').textContent = (img.originalName || '建筑情况图片') + ' · ' + fileSizeLabel(img.size) + ' · 上传者 ' + (img.uploadedByName || img.uploadedBy || '—') + ' · ' + fmtDateTime(img.uploadedAt || item.updatedAt || '');
+  const el = byId('imageViewerImg'); el.src = itemImageUrl(item); el.alt = (item.name || '建筑') + ' 的情况图片';
+  if (d.open) d.close(); d.showModal();
 }
 function setSyncState(kind, text) {
   const chip = byId('syncChip'); const t = byId('syncText');
@@ -277,6 +318,8 @@ function historyLabel(ev) {
     case 'acceptance_fail': return '验收未通过，退回建设中';
     case 'admin_set_status': return '管理员直接设为「' + ((STATUS[ev.to] && STATUS[ev.to].label) || ev.to || '—') + '」';
     case 'import': return '从旧工程 JSON 导入';
+    case 'image_upload': return '上传了建筑情况图片';
+    case 'image_remove': return '移除了建筑情况图片';
     default: return ev.action || '更新';
   }
 }
@@ -358,6 +401,23 @@ function detailActionHtml(item) {
   return h;
 }
 
+function itemImageSectionHtml(item) {
+  if (!item || item.type !== 'building') return '';
+  const img = item.image, manage = canManageItemImage(item);
+  let h = '<div class="detail-card detail-photo-card"><div class="detail-label">BUILDING PHOTO · 建筑情况图片</div>';
+  if (img) {
+    h += '<button type="button" class="detail-photo-btn" data-action="view-image" title="点击查看大图" aria-label="查看建筑情况大图"><img src="' + esc(itemImageUrl(item)) + '" alt="' + esc((item.name || '建筑') + ' 的情况图片') + '" loading="lazy"></button>';
+    h += '<div class="detail-photo-meta"><span>' + esc(img.originalName || '建筑情况图片') + ' · ' + esc(fileSizeLabel(img.size)) + '</span><span>上传：' + esc(img.uploadedByName || img.uploadedBy || '管理员') + ' · ' + esc(fmtDateTime(img.uploadedAt || item.updatedAt || '')) + '</span></div>';
+  } else {
+    h += '<div class="detail-photo-empty">' + (manage ? '还没有建筑情况图片，可以点下方按钮上传 1 张。' : '还没有建筑情况图片。') + '</div>';
+  }
+  if (manage) {
+    h += '<div class="detail-photo-actions"><button type="button" class="btn-act" data-act="image-upload">' + (img ? '更换图片' : '上传图片') + '</button>' + (img ? '<button type="button" class="btn-act danger" data-act="image-remove">移除图片</button>' : '') + '</div>';
+    h += '<div class="direct-hint">支持 PNG / JPG / WebP，单张不超过 12 MB；每个建筑只保留 1 张情况图片。</div>';
+  }
+  h += '</div>';
+  return h;
+}
 function renderDetail(item) {
   const creator = getUser(item.createdBy);
   const admin = isAdmin();
@@ -376,6 +436,7 @@ function renderDetail(item) {
     targetRow = '<div class="detail-target-row"><span class="detail-target-lead">→ 想成为的建筑类别</span>' + legendBadgeHtml(tc, 'legend-badge-sm') + '<b>' + esc(tc.name) + '</b></div>';
   }
   html += '<div class="detail-card"><div class="detail-label">图例类别 · COLOR LEGEND</div><div class="detail-category">' + legendBadgeHtml(cat, 'legend-badge-lg') + '<b>' + esc(cat.name) + '</b><span>' + esc(cat.color) + '</span></div>' + targetRow + (item.type === 'zone' ? '<div class="detail-coords" style="margin-top:7px">区域规划由管理员直接绘制和管理，没有建设中或已建成状态。</div>' : '') + '</div>';
+  html += itemImageSectionHtml(item);
 
   let stats = '';
   if (item.type === 'building') {
@@ -619,7 +680,7 @@ function updateCursor(p) {
   if (spaceDown || (panDrag && panDrag.kind === 'pan') || moveDrag) c = 'grabbing';
   else if (currentTool === 'pan') c = 'grab';
   else if (currentTool === 'building' || currentTool === 'measure' || (currentTool === 'road' && isAdmin()) || (currentTool === 'zone' && isAdmin())) c = 'crosshair';
-  else if (currentTool === 'select') c = (p && hitTestAll(p.x, p.y)) ? (isAdmin() ? 'move' : 'pointer') : 'grab';
+  else if (currentTool === 'select') c = (p && hitTestBuildingPhoto(p.x, p.y)) ? 'pointer' : ((p && hitTestAll(p.x, p.y)) ? (isAdmin() ? 'move' : 'pointer') : 'grab');
   cv.style.cursor = c;
 }
 
@@ -869,6 +930,38 @@ function drawMeasureOverlay(ctx) {
   ctx.fillStyle = '#ffe9b5'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, lx, ly + 1);
   ctx.restore();
 }
+function getBuildingPhotoRect(item) {
+  if (!item || item.type !== 'building' || !item.image) return null;
+  const L = getBuildingLayout(item);
+  const size = Math.max(34, 38 * Math.min(1, Math.max(0.72, L.scale)));
+  const gap = 9;
+  let x = L.side < 0 ? L.x - gap - size : L.x + L.w + gap;
+  x = clamp(x, 4, MAP_W - size - 4);
+  const y = clamp(L.y + L.h / 2 - size / 2, 4, MAP_H - size - 4);
+  return { x: x, y: y, w: size, h: size };
+}
+function drawBuildingPhotoBadge(ctx, item) {
+  const r = getBuildingPhotoRect(item); if (!r) return;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4;
+  roundRectPath(ctx, r.x, r.y, r.w, r.h, 9); ctx.fillStyle = '#111c17'; ctx.fill();
+  ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  ctx.strokeStyle = 'rgba(255,216,140,.92)'; ctx.lineWidth = 2; ctx.stroke();
+  const pad = r.w * 0.24, ix = r.x + pad, iy = r.y + pad, iw = r.w - pad * 2, ih = r.h - pad * 2;
+  ctx.strokeStyle = '#ffe3a1'; ctx.fillStyle = '#ffe3a1'; ctx.lineWidth = Math.max(1.6, r.w * 0.055); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  roundRectPath(ctx, ix, iy, iw, ih, 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(ix + iw * 0.73, iy + ih * 0.28, iw * 0.085, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(ix + iw * 0.10, iy + ih * 0.83); ctx.lineTo(ix + iw * 0.38, iy + ih * 0.50); ctx.lineTo(ix + iw * 0.57, iy + ih * 0.69); ctx.lineTo(ix + iw * 0.69, iy + ih * 0.58); ctx.lineTo(ix + iw * 0.90, iy + ih * 0.83); ctx.stroke();
+  ctx.restore();
+}
+function hitTestBuildingPhoto(px, py) {
+  for (let i = server.items.length - 1; i >= 0; i--) {
+    const item = server.items[i];
+    const r = getBuildingPhotoRect(item);
+    if (r && px >= r.x - 4 && px <= r.x + r.w + 4 && py >= r.y - 4 && py <= r.y + r.h + 4) return item;
+  }
+  return null;
+}
 function drawBuilding(ctx, item) {
   const L = getBuildingLayout(item);
   const st = STATUS[item.status] || STATUS.pending;
@@ -947,6 +1040,7 @@ function drawBuilding(ctx, item) {
   }
   ctx.restore();
   ctx.restore();
+  drawBuildingPhotoBadge(ctx, item);
 }
 
 
@@ -1520,6 +1614,34 @@ function renderTargetChoices(selectedId) {
     help.textContent = '普通玩家提交后先显示「' + pl.name + '」（白色），图钉固定 40% 大小；管理员审批通过后变成「' + co.name + '」（红色），圈选范围同时标为施工区域；验收完成后换成你选择的建筑类别，施工区域消失。';
   }
 }
+function clearItemDialogImage() {
+  itemDialogImageFile = null;
+  if (itemDialogImageObjectUrl) { try { URL.revokeObjectURL(itemDialogImageObjectUrl); } catch (e) {} itemDialogImageObjectUrl = ''; }
+  const input = byId('itemImageInput'); if (input) input.value = '';
+  const pick = byId('itemImagePick'); if (pick) pick.hidden = true;
+  const prev = byId('itemImagePreview'); if (prev) prev.removeAttribute('src');
+  const nm = byId('itemImageName'); if (nm) nm.textContent = '';
+  const meta = byId('itemImageMeta'); if (meta) meta.textContent = '';
+}
+function setItemDialogImageVisible(show) {
+  const f = byId('itemImageField'); if (f) f.hidden = !show;
+  clearItemDialogImage();
+}
+function onItemDialogImageChange() {
+  const input = byId('itemImageInput'); const file = input && input.files && input.files[0];
+  const errEl = byId('itemDialogError');
+  if (!file) { clearItemDialogImage(); return; }
+  const bad = validateItemImageFile(file);
+  if (bad) { clearItemDialogImage(); if (errEl) { errEl.textContent = bad; errEl.hidden = false; } return; }
+  if (errEl) errEl.hidden = true;
+  itemDialogImageFile = file;
+  if (itemDialogImageObjectUrl) { try { URL.revokeObjectURL(itemDialogImageObjectUrl); } catch (e) {} }
+  itemDialogImageObjectUrl = URL.createObjectURL(file);
+  byId('itemImagePreview').src = itemDialogImageObjectUrl;
+  byId('itemImageName').textContent = file.name || '建筑情况图片';
+  byId('itemImageMeta').textContent = fileSizeLabel(file.size) + ' · 等待提交时上传';
+  byId('itemImagePick').hidden = false;
+}
 function openItemDialog(ctx) {
   const admin = isAdmin();
   let item = null;
@@ -1577,6 +1699,7 @@ function openItemDialog(ctx) {
   if (showRoadStyle) byId('itemRoadWidth').value = String(ctx.mode === 'edit' ? (Number(item.width) || 24) : 24);
   byId('itemName').placeholder = type === 'zone' ? '例如：住宅区 / 农田 / 工业区' : (type === 'road' ? '例如：北门主路' : '例如：北门铁匠铺');
   byId('itemPurpose').placeholder = type === 'zone' ? '这个区域用来做什么？例如：种植、预留建设用地…' : (type === 'road' ? '这条路连接哪里？' : '用来做什么？例如：加工工具、居住、连接北门…');
+  setItemDialogImageVisible(ctx.mode === 'create' && type === 'building');
   byId('itemDialogError').hidden = true;
   itemDialogCtx = ctx;
   byId('itemDialog').showModal();
@@ -1613,6 +1736,11 @@ async function submitItemForm(e) {
     if (!Number.isFinite(w) || w < 4 || w > 100) { errEl.textContent = '道路宽度需在 4–100 之间。'; errEl.hidden = false; byId('itemRoadWidth').focus(); return; }
     roadWidth = w;
   }
+  const pickedImage = (!isEdit && itemType === 'building') ? itemDialogImageFile : null;
+  if (pickedImage) {
+    const imgBad = validateItemImageFile(pickedImage);
+    if (imgBad) { errEl.textContent = imgBad; errEl.hidden = false; return; }
+  }
   errEl.hidden = true;
   itemSubmitting = true;
   const btn = byId('itemDialogSubmit'); const oldText = btn.textContent; btn.disabled = true; btn.textContent = '提交中…';
@@ -1632,8 +1760,15 @@ async function submitItemForm(e) {
       } else {
         body.categoryId = categoryId;
       }
-      const st = await api('/items', { method: 'POST', body: body });
-      const added = st.items.find(function (i) { return !beforeIds.has(i.id); }) || null;
+      let st = await api('/items', { method: 'POST', body: body });
+      let added = st.items.find(function (i) { return !beforeIds.has(i.id); }) || null;
+      let imageUploadError = null;
+      if (pickedImage && added) {
+        try {
+          st = await apiUploadItemImage(added.id, pickedImage);
+          added = st.items.find(function (i) { return i.id === added.id; }) || added;
+        } catch (err) { imageUploadError = err; }
+      }
       applyServerState(st);
       if (isAdmin() && added) pushUndo(makeCreateUndoCommand(JSON.parse(JSON.stringify(added)), itemUndoLabel(added)));
       if (added) {
@@ -1643,8 +1778,11 @@ async function submitItemForm(e) {
       }
       currentTool = 'select'; roadDraft = null; syncToolButtons(); updateOptionsBar();
       closeItemDialog();
-      if (isAdmin()) showToast('已创建' + TYPE_LABEL[ctx.type] + '：' + name);
-      else showToast(ctx.type === 'building' ? '已提交建筑规划，等待管理员审批；其他玩家也能在地图上看到' : '已提交规划，等待管理员审批');
+      if (imageUploadError) {
+        if (imageUploadError.status === 401) expireSession('登录已过期，请重新登录。');
+        else showToast('规划已提交，但图片上传失败：' + imageUploadError.message + '；可在详情里重新上传', true);
+      } else if (isAdmin()) showToast('已创建' + TYPE_LABEL[ctx.type] + '：' + name + (pickedImage ? '，已附带建筑情况图片' : ''));
+      else showToast(ctx.type === 'building' ? ('已提交建筑规划，等待管理员审批；其他玩家也能在地图上看到' + (pickedImage ? '，已附带情况图片' : '')) : '已提交规划，等待管理员审批');
     } else {
       const beforeFields = isAdmin() && editItem ? editUndoSnapshot(editItem) : null;
       const body = { name: name, purpose: purpose };
@@ -1873,10 +2011,42 @@ const ACTION_TOASTS = {
   request_acceptance: '已申请建设完毕验收',
   resubmit: '已重新提交审批'
 };
+function pickDetailImage(item) {
+  if (!canManageItemImage(item)) return;
+  detailImageTargetId = item.id;
+  const input = byId('detailImageInput'); if (!input) return;
+  input.value = ''; input.click();
+}
+async function uploadDetailImage(file) {
+  const id = detailImageTargetId; detailImageTargetId = '';
+  if (!id || !file) return;
+  const item = itemById(id); if (!item) return;
+  const bad = validateItemImageFile(file);
+  if (bad) { showToast(bad, true); return; }
+  actionBusy = true; showToast('正在上传建筑情况图片…');
+  try {
+    const st = await apiUploadItemImage(id, file);
+    applyServerState(st); selectedId = id; renderSidebar(); scheduleOverlay();
+    showToast('已上传建筑情况图片：' + (item.name || '未命名建筑'));
+  } catch (err) { handleApiError(err); }
+  finally { actionBusy = false; }
+}
+async function removeDetailImage(item) {
+  if (!item || !item.image || !canManageItemImage(item)) return;
+  if (!window.confirm('确定移除「' + (item.name || '未命名建筑') + '」的建筑情况图片吗？')) return;
+  actionBusy = true;
+  try {
+    const st = await api('/items/' + encodeURIComponent(item.id) + '/image', { method: 'DELETE' });
+    applyServerState(st); selectedId = item.id; renderSidebar(); scheduleOverlay(); showToast('已移除建筑情况图片');
+  } catch (err) { handleApiError(err); }
+  finally { actionBusy = false; }
+}
 async function onDetailAction(act, btn) {
   const item = chosenItem(); if (!item) return;
   if (act === 'edit') { openItemDialog({ mode: 'edit', itemId: item.id }); return; }
   if (actionBusy) return;
+  if (act === 'image-upload') { pickDetailImage(item); return; }
+  if (act === 'image-remove') { await removeDetailImage(item); return; }
 
   if (act === 'delete') {
     const admin = isAdmin();
@@ -1950,6 +2120,8 @@ function onSidebarClick(e) {
   }
   const legendEditEl = e.target.closest ? e.target.closest('[data-action="legend-edit"]') : null;
   if (legendEditEl) { openLegendDialog(); return; }
+  const viewImageEl = e.target.closest ? e.target.closest('[data-action="view-image"]') : null;
+  if (viewImageEl) { const it = chosenItem(); if (it && it.image) openImageViewer(it); return; }
   const backEl = e.target.closest ? e.target.closest('[data-action="back"]') : null;
   if (backEl) { backToList(); return; }
   const cardEl = e.target.closest ? e.target.closest('[data-item-id]') : null;
@@ -2030,6 +2202,8 @@ function onPointerDown(e) {
   currentHoverMap = p; updateCoords(p);
   if (currentTool === 'select') {
     if (e.cancelable) e.preventDefault();
+    const photoHit = hitTestBuildingPhoto(p.x, p.y);
+    if (photoHit) { openImageViewer(photoHit); return; }
     const hit = hitTestAll(p.x, p.y);
     if (hit) {
       selectItem(hit.id);
@@ -2290,7 +2464,14 @@ function bindDialogs() {
   byId('itemForm').addEventListener('submit', submitItemForm);
   byId('itemDialogX').addEventListener('click', closeItemDialog);
   byId('itemDialogCancel').addEventListener('click', closeItemDialog);
-  byId('itemDialog').addEventListener('close', function () { itemDialogCtx = null; });
+  byId('itemDialog').addEventListener('close', function () { itemDialogCtx = null; clearItemDialogImage(); });
+  byId('itemImageInput').addEventListener('change', onItemDialogImageChange);
+  byId('itemImageClear').addEventListener('click', clearItemDialogImage);
+  byId('detailImageInput').addEventListener('change', function () { const f = this.files && this.files[0]; this.value = ''; if (f) uploadDetailImage(f); });
+  const viewer = byId('imageViewerDialog');
+  byId('imageViewerX').addEventListener('click', function () { viewer.close(); });
+  viewer.addEventListener('click', function (e) { if (e.target === viewer) viewer.close(); });
+  viewer.addEventListener('close', function () { byId('imageViewerImg').removeAttribute('src'); });
   byId('noteX').addEventListener('click', function () { settleNote(false); });
   byId('noteCancel').addEventListener('click', function () { settleNote(false); });
   byId('noteConfirm').addEventListener('click', function () { settleNote(true); });
@@ -2395,7 +2576,7 @@ window.__mcSite = {
   get activeTab() { return activeTab; },
   get measure() { return { draft: measureDraft, result: measureResult }; },
   mapToClient: mapToClient, screenToMap: screenToMap,
-  fitFocus: fitFocus, fitAll: fitAll, getBuildingLayout: getBuildingLayout
+  fitFocus: fitFocus, fitAll: fitAll, getBuildingLayout: getBuildingLayout, getBuildingPhotoRect: getBuildingPhotoRect
 };
 
 boot();

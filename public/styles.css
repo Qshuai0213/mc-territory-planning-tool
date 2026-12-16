@@ -826,3 +826,35 @@ body.is-admin .tool-btn[data-tool="road"], body.is-admin .tool-btn[data-tool="zo
 .detail-target-row b { font-size: 13px; color: #312f21; font-weight: 700; }
 .detail-target-lead { font-size: 11px; letter-spacing: .02em; color: #7f6c4e; font-weight: 600; }
 .status-pill.status-zoning { background: rgba(143, 211, 199, .16); border-color: rgba(64, 150, 135, .26); color: #2e796e; }
+
+
+/* ————— 建筑情况图片：提交预览、详情图片与查看大图 ————— */
+.item-image-pick { display: flex; align-items: center; gap: 10px; margin-top: 9px; padding: 8px 10px; border: 1px solid rgba(55, 72, 57, .16); border-radius: 10px; background: rgba(255, 253, 247, .55); }
+.item-image-pick[hidden] { display: none; }
+.item-image-pick img { width: 68px; height: 52px; object-fit: cover; border-radius: 7px; border: 1px solid rgba(22, 34, 27, .14); flex: none; background: #101a15; }
+.item-image-pick-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.item-image-pick-info b { font-size: 11.5px; color: #293b2f; overflow-wrap: anywhere; font-weight: 600; }
+.item-image-pick-info small { font-size: 10px; color: #8a8874; font-family: var(--font-mono); }
+#itemImageInput { width: 100%; font-size: 12px; color: #4c5a50; }
+#itemImageInput::file-selector-button { margin-right: 9px; padding: 6px 11px; border: 1px solid rgba(45, 65, 52, .22); border-radius: 8px; background: #f9f4e7; color: #283b2f; font-weight: 600; font-size: 11.5px; cursor: pointer; }
+.detail-photo-btn { position: relative; display: block; width: 100%; margin-top: 8px; padding: 0; border: 1px solid rgba(30, 42, 32, .14); border-radius: 12px; overflow: hidden; background: #101914; cursor: zoom-in; box-shadow: 0 6px 16px rgba(20, 30, 20, .12); }
+.detail-photo-btn img { display: block; width: 100%; max-height: 240px; object-fit: cover; transition: transform .25s ease; }
+.detail-photo-btn:hover img { transform: scale(1.025); }
+.detail-photo-btn::after { content: '点击查看大图'; position: absolute; right: 8px; bottom: 8px; padding: 3px 8px; border-radius: 999px; background: rgba(8, 14, 11, .78); color: #f7ebcf; font-size: 10px; font-weight: 600; letter-spacing: .02em; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.detail-photo-empty { margin-top: 8px; padding: 12px; border: 1px dashed rgba(55, 72, 57, .24); border-radius: 10px; background: rgba(255, 253, 246, .42); color: #8f917c; font-size: 11.5px; line-height: 1.55; }
+.detail-photo-meta { display: flex; flex-direction: column; gap: 2px; margin-top: 7px; color: #878975; font-family: var(--font-mono); font-size: 9.5px; line-height: 1.5; word-break: break-all; }
+.detail-photo-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.detail-photo-actions .btn-act { flex: 1 1 auto; justify-content: center; }
+dialog.image-viewer-dialog { width: min(94vw, 1360px); max-width: 94vw; max-height: 94vh; padding: 0; border: 1px solid rgba(245, 235, 210, .18); border-radius: 18px; background: #0f1714; color: #f4eedc; box-shadow: 0 30px 90px rgba(0, 0, 0, .6); overflow: hidden; }
+dialog.image-viewer-dialog[open] { display: flex; flex-direction: column; }
+dialog.image-viewer-dialog::backdrop { background: rgba(4, 8, 6, .8); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
+.image-viewer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; padding: 15px 20px 13px; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+.image-viewer-head .eyebrow { margin: 0; color: #d5aa62; font-family: var(--font-mono); font-size: 9.5px; letter-spacing: .15em; }
+.image-viewer-head h2 { margin: 4px 0 0; color: #f8f2e2; font-size: 20px; font-weight: 700; }
+#imageViewerMeta { margin: 5px 0 0; color: rgba(236, 230, 211, .58); font-size: 11px; line-height: 1.5; }
+.image-viewer-head .modal-x { flex: none; color: #ede5d2; border-color: rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .05); }
+.image-viewer-body { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 14px; background: #09100d; overflow: auto; }
+.image-viewer-body img { display: block; max-width: 100%; max-height: calc(94vh - 130px); width: auto; height: auto; object-fit: contain; border-radius: 8px; background: #050907; box-shadow: 0 12px 36px rgba(0, 0, 0, .4); }
+
+#itemImageClear { flex: none; padding: 5px 9px; border: 1px solid rgba(45, 65, 52, .25); border-radius: 7px; background: rgba(255, 255, 255, .66); color: #334d3d; font-size: 10.5px; font-weight: 600; line-height: 1.4; cursor: pointer; white-space: nowrap; opacity: 1; }
+#itemImageClear:hover { background: #fff9ec; border-color: rgba(45, 65, 52, .42); color: #1f3328; }

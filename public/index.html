@@ -6,7 +6,7 @@
 <title>东北小巴黎规划台</title>
 <meta name="theme-color" content="#1b2823">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 44 44%27%3E%3Crect width=%2744%27 height=%2744%27 rx=%279%27 fill=%27%23192721%27/%3E%3Cpath d=%27M22 5 37 13v18L22 39 7 31V13Z%27 fill=%27%23eab04d%27/%3E%3Cpath d=%27M7 13 22 21v18L7 31Z%27 fill=%27%233c5b4e%27/%3E%3Cpath d=%27M37 13 22 21v18l15-8Z%27 fill=%27%232a463c%27/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261216-5">
+<link rel="stylesheet" href="styles.css?v=20261216-6">
 </head>
 <body>
 <section class="auth-view" id="authView" aria-label="登录">
@@ -175,6 +175,17 @@
       <div class="cat-choice-grid" id="itemCategoryChoices" role="radiogroup" aria-labelledby="itemCategoryLabel"></div>
       <p class="field-help" id="itemCategoryHelp">白色 = 规划中，红色 = 建设中。审批通过时，类别「规划中」会自动切换为「建设中」。</p>
     </div>
+    <div class="field" id="itemImageField" hidden>
+      <label for="itemImageInput">建筑情况图片 <span>可选 · 1 张 · PNG / JPG / WebP · ≤12 MB</span></label>
+      <input id="itemImageInput" type="file" accept="image/png,image/jpeg,image/webp">
+      <div class="item-image-pick" id="itemImagePick" hidden>
+        <img id="itemImagePreview" alt="所选建筑情况图片预览">
+        <div class="item-image-pick-info"><b id="itemImageName"></b><small id="itemImageMeta"></small></div>
+        <button type="button" class="mini-btn" id="itemImageClear">清除所选图片</button>
+      </div>
+      <p class="field-help" id="itemImageHelp">可用于审核员查看建筑现场；提交后也能在详情中补传或更换。</p>
+    </div>
+
     <div class="field admin-only" id="itemLabelScaleField" hidden>
       <label for="itemLabelScale">标签大小 <span>30%–200%，图钉和卡片一起缩放</span></label>
       <input id="itemLabelScale" type="number" min="30" max="200" step="5" value="100" inputmode="decimal">
@@ -297,7 +308,17 @@
   </form>
 </dialog>
 
+<input type="file" id="detailImageInput" accept="image/png,image/jpeg,image/webp" hidden>
+
+<dialog class="image-viewer-dialog" id="imageViewerDialog" aria-label="建筑情况图片">
+  <div class="image-viewer-head">
+    <div><div class="eyebrow">BUILDING PHOTO</div><h2 id="imageViewerTitle">建筑情况图片</h2><p id="imageViewerMeta"></p></div>
+    <button type="button" class="modal-x" id="imageViewerX" aria-label="关闭">×</button>
+  </div>
+  <div class="image-viewer-body"><img id="imageViewerImg" alt="建筑情况图片"></div>
+</dialog>
+
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=20261216-5"></script>
+<script src="app.js?v=20261216-6"></script>
 </body>
 </html>
