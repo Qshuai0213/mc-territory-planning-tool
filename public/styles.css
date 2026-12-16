@@ -13,6 +13,10 @@
   --danger: #a44533;
   --header-h: 78px;
   --sidebar-w: 360px;
+  --auth-bg-image: url("assets/map-base.png?v=1");
+  --auth-bg-filter: blur(5px) saturate(.58) brightness(.44);
+  --auth-bg-opacity: .92;
+  --auth-overlay: radial-gradient(ellipse 70% 80% at 25% 30%, rgba(45, 79, 64, .55), transparent 68%), linear-gradient(180deg, rgba(6, 12, 10, .45) 0%, rgba(7, 12, 11, .83) 100%);
   --font-sans: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
   --font-mono: "Cascadia Mono", "JetBrains Mono", Consolas, "SFMono-Regular", monospace;
   --shadow-pop: 0 18px 46px rgba(0, 0, 0, 0.38);
@@ -507,14 +511,12 @@ kbd {
 }
 .auth-bg {
   position: absolute; inset: -20px;
-  background: url("assets/map-base.png?v=1") center / cover no-repeat;
-  filter: blur(5px) saturate(.58) brightness(.44); transform: scale(1.04); opacity: .92;
+  background-image: var(--auth-bg-image); background-position: center; background-size: cover; background-repeat: no-repeat;
+  filter: var(--auth-bg-filter); transform: scale(1.04); opacity: var(--auth-bg-opacity);
 }
 .auth-view::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
-  background:
-    radial-gradient(ellipse 70% 80% at 25% 30%, rgba(45, 79, 64, .55), transparent 68%),
-    linear-gradient(180deg, rgba(6, 12, 10, .45) 0%, rgba(7, 12, 11, .83) 100%);
+  background: var(--auth-overlay);
 }
 .auth-shell {
   position: relative; z-index: 1; width: min(1080px, 100%);

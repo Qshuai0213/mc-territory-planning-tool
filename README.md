@@ -135,6 +135,7 @@ node server.mjs
 | `MC_DATA_FILE` | `data/store.json` | 数据文件位置；同目录下的 `uploads/`、`item-images/` 也会跟随，建议每个实例使用独立目录 |
 | `MC_COOKIE_NAME` | `mcplan_sid` | 登录 Cookie 名称；同一主机不同端口同时登录多个实例时，每个实例请设置不同名称（如 `mcplan_sid_b`） |
 | `MC_SITE_TITLE` | `东北小巴黎规划台` | 页面标题与左上角站点名称；多实例可设置不同名称（如 `东北小伦敦规划台`） |
+| `MC_AUTH_BG` | `assets/map-base.png?v=1` | 登录页背景图地址（站内路径如 `/assets/auth-bg-a.webp?v=1` 或 HTTPS 地址）；仅替换对应实例的登录背景，未配置实例保持默认地图背景 |
 
 - 想完全重来：停掉服务，备份后删除 `data/store.json`，再启动即可重新生成空站和管理员。
 

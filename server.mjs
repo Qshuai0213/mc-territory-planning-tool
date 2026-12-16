@@ -27,6 +27,18 @@ const SITE_TITLE = String(process.env.MC_SITE_TITLE || DEFAULT_SITE_TITLE).trim(
 const SITE_MAP_TITLE = SITE_TITLE.endsWith('规划台') ? SITE_TITLE.slice(0, -3) + '规划地图' : SITE_TITLE + '地图';
 const htmlEsc = function (t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
 const SITE_TITLE_HTML = htmlEsc(SITE_TITLE), SITE_MAP_TITLE_HTML = htmlEsc(SITE_MAP_TITLE);
+const DEFAULT_AUTH_BG = 'assets/map-base.png?v=1';
+function normalizeAuthBg(v) {
+  const raw = String(v || '').trim();
+  if (!raw || raw === DEFAULT_AUTH_BG) return DEFAULT_AUTH_BG;
+  if (raw.length <= 300 && /^(?:https?:\/\/|\/)[A-Za-z0-9._~\/?=&%:+-]+$/.test(raw)) return raw;
+  console.warn('MC_AUTH_BG 无效，已回退默认登录背景');
+  return DEFAULT_AUTH_BG;
+}
+const AUTH_BG = normalizeAuthBg(process.env.MC_AUTH_BG);
+const AUTH_BG_STYLE = AUTH_BG !== DEFAULT_AUTH_BG
+  ? '<style id="authBgVar">:root{--auth-bg-image:url("' + AUTH_BG + '");--auth-bg-filter:blur(1.6px) saturate(.95) brightness(.72);--auth-bg-opacity:.98;--auth-overlay:radial-gradient(ellipse 70% 80% at 25% 30%, rgba(20,40,32,.22), transparent 68%), linear-gradient(180deg, rgba(6,12,10,.16) 0%, rgba(7,12,11,.56) 100%);}</style>'
+  : '';
 const MAP_W = 2296;
 const MAP_H = 1400;
 const MAX_BODY = 200 * 1024;
@@ -919,7 +931,7 @@ function serveStatic(req, res, url) {
     if (err || !st.isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Not Found'); return; }
     const ext = path.extname(file).toLowerCase();
     const etag = ext === '.html'
-      ? 'W/"html-' + st.size.toString(16) + '-' + Math.floor(st.mtimeMs).toString(16) + '-' + crypto.createHash('sha1').update(SITE_TITLE).digest('hex').slice(0, 8) + '"'
+      ? 'W/"html-' + st.size.toString(16) + '-' + Math.floor(st.mtimeMs).toString(16) + '-' + crypto.createHash('sha1').update(SITE_TITLE + '|' + AUTH_BG).digest('hex').slice(0, 8) + '"'
       : 'W/"' + st.size.toString(16) + '-' + Math.floor(st.mtimeMs).toString(16) + '"';
     const lastModified = st.mtime.toUTCString();
     // 版本化静态资源（?v=...）可长期缓存；HTML 每次协商，其余资源走 ETag / Last-Modified 校验。
@@ -942,6 +954,7 @@ function serveStatic(req, res, url) {
         if (SITE_TITLE_HTML !== DEFAULT_SITE_TITLE) {
           html = html.replaceAll('东北小巴黎规划地图', SITE_MAP_TITLE_HTML).replaceAll('东北小巴黎规划台', SITE_TITLE_HTML);
         }
+        if (AUTH_BG_STYLE) html = html.replace('</head>', AUTH_BG_STYLE + '\n</head>');
         const body = Buffer.from(html, 'utf8');
         res.writeHead(200, Object.assign({
           'Content-Type': MIME[ext] || 'text/html; charset=utf-8',
