@@ -40,6 +40,7 @@ let activeTab = 'all';
 let selectedId = null;
 let currentTool = 'select';
 let roadDraft = null;
+let measureDraft = null, measureResult = null;
 let spaceDown = false;
 let view = { cx: MAP_W / 2, cy: MAP_H / 2, scale: 0.55, tilt: 0, tiltTarget: 0 };
 let toastTimer = 0;
@@ -258,7 +259,7 @@ function renderList() {
   } else {
     html += '<div class="items-list">' + items.map(itemCardHtml).join('') + '</div>';
   }
-  html += '<p class="side-tip">' + (admin ? '管理员可以审批、验收、直接设置状态或删除；所有操作都会写入经过记录。' : '普通用户提交的建筑默认显示「规划中」，审批通过后变成「建设中…」，验收完成后变成你选择的建筑类别。') + '</p>';
+  html += '<p class="side-tip">' + (admin ? '管理员可以审批、验收、直接设置状态或删除；所有操作都会写入经过记录。' : '普通用户提交默认「规划中」；审批通过后变「建设中…」，圈选范围标为施工区域；验收完成后变成所选建筑类别，施工区域消失。') + '</p>';
   byId('sidebarBody').innerHTML = html;
 }
 
@@ -381,7 +382,8 @@ function renderDetail(item) {
     const b = toBlock(item.x, item.y);
     const lsPct = Math.round((Number(item.labelScale) || 1) * 100);
     const sideLabel = item.labelSide === 'left' ? '在左' : (item.labelSide === 'right' ? '在右' : '自动');
-    const rangeText = item.range && item.range.rx > 0 && item.range.ry > 0 ? ' · 圈选范围约 ' + fmtNum(item.range.rx * 2 / CAL.pxPerBlock, 1) + ' × ' + fmtNum(item.range.ry * 2 / CAL.pxPerBlock, 1) + ' 格' : '';
+    const isConstructionArea = item.status === 'in_progress' || item.status === 'acceptance_pending';
+    const rangeText = item.range && item.range.rx > 0 && item.range.ry > 0 ? ' · ' + (isConstructionArea ? '施工区域约 ' : '规划范围约 ') + fmtNum(item.range.rx * 2 / CAL.pxPerBlock, 1) + ' × ' + fmtNum(item.range.ry * 2 / CAL.pxPerBlock, 1) + ' 格' : '';
     const styleText = admin ? ' · 标签 ' + lsPct + '% · ' + sideLabel : (lsPct === 40 ? ' · 图钉固定 40%' : '');
     stats = '<div class="detail-coords">图钉位置：约 X ' + Math.round(b.x) + ' · Z ' + Math.round(b.z) + ' · 底图 ' + Math.round(item.x) + ', ' + Math.round(item.y) + rangeText + styleText + '</div>';
   } else if (item.type === 'zone') {
@@ -467,7 +469,8 @@ const TOOL_META = {
   pan: { title: '平移', hint: '按住地图拖动；滚轮缩放' },
   building: { title: '规划建筑', hint: '在地图上点击，放置图钉、填写信息并选择图例类别' },
   road: { title: '规划道路', hint: '仅管理员：逐点点击画路线；双击或 Enter 完成' },
-  zone: { title: '规划区域', hint: '仅管理员：逐点圈出区域；双击或 Enter 完成（至少 3 点）' }
+  zone: { title: '规划区域', hint: '仅管理员：逐点圈出区域；双击或 Enter 完成（至少 3 点）' },
+  measure: { title: '测距', hint: '点击地图选起点，再点一次选终点，显示两点直线距离（格）；Esc 取消' }
 };
 
 const undoStack = [], redoStack = [];
@@ -581,6 +584,14 @@ function updateOptionsBar() {
   if (currentTool === 'select' && isAdmin()) hint = '点击图钉、道路或区域查看详情 · 拖动可移动位置';
   if (currentTool === 'building' && !isAdmin()) hint = '在地图上按住鼠标从一角拖到另一角，圈出大概位置；松开后填写名称并选择想成为的建筑类别';
   if (areaDraft) hint = '正在圈选大概位置：松开鼠标确认范围 · Esc 取消';
+  if (currentTool === 'measure') {
+    if (measureDraft) {
+      const hb = measureDraft.hover || measureDraft.start;
+      hint = '起点已选 · 当前直线距离 ' + fmtNum(blocksOf(Math.hypot(hb.x - measureDraft.start.x, hb.y - measureDraft.start.y)), 1) + ' 格 · 再点击地图确定终点 · Esc 取消';
+    } else if (measureResult) {
+      hint = '测距结果 ' + fmtNum(blocksOf(Math.hypot(measureResult.b.x - measureResult.a.x, measureResult.b.y - measureResult.a.y)), 1) + ' 格 · 点击地图可重新测距 · Esc 清除';
+    }
+  }
   const draftKind = roadDraft ? (roadDraft.kind || 'road') : '';
   if (roadDraft && currentTool === 'road') hint = '点击继续加点 · 双击或 Enter 完成 · Backspace 删上一点（至少 2 点）';
   else if (roadDraft && currentTool === 'zone') hint = '点击继续加边界点 · 双击或 Enter 完成 · Backspace 删上一点（至少 3 点）';
@@ -607,7 +618,7 @@ function updateCursor(p) {
   let c = 'default';
   if (spaceDown || (panDrag && panDrag.kind === 'pan') || moveDrag) c = 'grabbing';
   else if (currentTool === 'pan') c = 'grab';
-  else if (currentTool === 'building' || (currentTool === 'road' && isAdmin()) || (currentTool === 'zone' && isAdmin())) c = 'crosshair';
+  else if (currentTool === 'building' || currentTool === 'measure' || (currentTool === 'road' && isAdmin()) || (currentTool === 'zone' && isAdmin())) c = 'crosshair';
   else if (currentTool === 'select') c = (p && hitTestAll(p.x, p.y)) ? (isAdmin() ? 'move' : 'pointer') : 'grab';
   cv.style.cursor = c;
 }
@@ -810,6 +821,54 @@ function drawBuildingAreaDraft(ctx) {
   ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, Math.max(3.5, Math.min(6, view.scale * 6)), 0, Math.PI * 2);
   ctx.fillStyle = 'rgba(248,243,225,.95)'; ctx.fill(); ctx.strokeStyle = 'rgba(22,32,27,.8)'; ctx.lineWidth = 1.3; ctx.stroke(); ctx.restore();
 }
+function drawRangeStatusTag(ctx, cx, cy, rx, ry, text, color) {
+  ctx.save(); ctx.font = '700 22px ' + FONT_SANS;
+  const tw = ctx.measureText(text).width, w = Math.ceil(tw) + 30, h = 36;
+  const x = clamp(cx, w / 2 + 10, MAP_W - w / 2 - 10);
+  const y = clamp(cy - ry - 15 - h / 2, h / 2 + 10, MAP_H - h / 2 - 10);
+  roundRectPath(ctx, x - w / 2, y - h / 2, w, h, 10);
+  ctx.fillStyle = 'rgba(12,19,17,.90)'; ctx.fill();
+  ctx.strokeStyle = hexToRgba(color, .78); ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#f8eedb'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y + 1);
+  ctx.restore();
+}
+function drawMeasureOverlay(ctx) {
+  let a = null, b = null, live = false;
+  if (measureDraft) { a = measureDraft.start; b = measureDraft.hover || measureDraft.start; live = true; }
+  else if (measureResult) { a = measureResult.a; b = measureResult.b; live = false; }
+  if (!a || !b) return;
+  const dx = b.x - a.x, dy = b.y - a.y, distPx = Math.hypot(dx, dy);
+  const dist = blocksOf(distPx);
+  const lineColor = live ? 'rgba(255,216,130,.96)' : '#ffe6ad';
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+  ctx.strokeStyle = 'rgba(8,13,12,.78)'; ctx.lineWidth = 10; ctx.stroke();
+  ctx.strokeStyle = lineColor; ctx.lineWidth = 4; if (live) ctx.setLineDash([16, 10]); ctx.stroke(); ctx.setLineDash([]);
+  if (distPx > 4) {
+    const nx = -dy / distPx, ny = dx / distPx;
+    ctx.beginPath(); ctx.moveTo(b.x - nx * 20, b.y - ny * 20); ctx.lineTo(b.x + nx * 20, b.y + ny * 20);
+    ctx.strokeStyle = 'rgba(8,13,12,.7)'; ctx.lineWidth = 8; ctx.stroke(); ctx.strokeStyle = lineColor; ctx.lineWidth = 3.5; ctx.stroke();
+  }
+  const ends = [a, b];
+  for (let i = 0; i < ends.length; i++) {
+    ctx.beginPath(); ctx.arc(ends[i].x, ends[i].y, i === 0 ? 9 : 8, 0, Math.PI * 2);
+    ctx.fillStyle = i === 0 ? '#ffd477' : '#f8f3e5'; ctx.fill();
+    ctx.strokeStyle = 'rgba(15,25,20,.92)'; ctx.lineWidth = 3; ctx.stroke();
+  }
+  const label = '测距 ' + fmtNum(dist, 1) + ' 格';
+  ctx.font = '700 24px ' + FONT_SANS;
+  const tw = ctx.measureText(label).width, w = Math.ceil(tw) + 34, h = 42;
+  const lx = clamp((a.x + b.x) / 2, w / 2 + 12, MAP_W - w / 2 - 12);
+  const ly = clamp((a.y + b.y) / 2 - 34, h / 2 + 12, MAP_H - h / 2 - 12);
+  ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 5;
+  roundRectPath(ctx, lx - w / 2, ly - h / 2, w, h, 12);
+  ctx.fillStyle = 'rgba(12,19,17,.93)'; ctx.fill();
+  ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  ctx.strokeStyle = hexToRgba('#ffd477', .78); ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#ffe9b5'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, lx, ly + 1);
+  ctx.restore();
+}
 function drawBuilding(ctx, item) {
   const L = getBuildingLayout(item);
   const st = STATUS[item.status] || STATUS.pending;
@@ -818,7 +877,12 @@ function drawBuilding(ctx, item) {
   const cc = cat.color;
   const ls = L.scale;
   ctx.save();
-  if (item.range && Number(item.range.rx) > 0 && Number(item.range.ry) > 0) drawRangeEllipse(ctx, item.x, item.y, Number(item.range.rx), Number(item.range.ry), cc, false);
+  if (item.status !== 'completed' && item.range && Number(item.range.rx) > 0 && Number(item.range.ry) > 0) {
+    const rrx = Number(item.range.rx), rry = Number(item.range.ry);
+    drawRangeEllipse(ctx, item.x, item.y, rrx, rry, cc, false);
+    const isConstruction = item.status === 'in_progress' || item.status === 'acceptance_pending';
+    drawRangeStatusTag(ctx, item.x, item.y, rrx, rry, isConstruction ? '施工区域' : '规划范围', cc);
+  }
   if (L.side !== 0) {
     const sx = L.side > 0 ? item.x + 24 * ls : item.x - 24 * ls;
     const ex = L.side > 0 ? L.x : L.x + L.w;
@@ -1053,6 +1117,7 @@ function drawOverlay(ctx) {
     }
   }
   drawDraftRoad(ctx);
+  drawMeasureOverlay(ctx);
 }
 
 function hitTestBuilding(item, px, py) {
@@ -1364,6 +1429,7 @@ function setTool(tool) {
   if (tool === currentTool && !roadDraft) return;
   if (roadDraft) roadDraft = null;
   if (areaDraft) { try { byId('gl').releasePointerCapture(areaDraft.pointerId); } catch (err) {} areaDraft = null; }
+  measureDraft = null; measureResult = null;
   currentTool = tool; selectedId = null;
   syncToolButtons(); updateOptionsBar(); renderSidebar(); scrollSidebarTop();
   scheduleOverlay(); updateCursor(currentHoverMap);
@@ -1451,7 +1517,7 @@ function renderTargetChoices(selectedId) {
   const help = byId('itemCategoryHelp');
   if (help) {
     const pl = legendEntry('planning'), co = legendEntry('construction');
-    help.textContent = '普通玩家提交后先显示「' + pl.name + '」（白色），图钉固定 40% 大小；管理员审批通过后变成「' + co.name + '」（红色），验收完成后自动换成你选择的建筑类别。';
+    help.textContent = '普通玩家提交后先显示「' + pl.name + '」（白色），图钉固定 40% 大小；管理员审批通过后变成「' + co.name + '」（红色），圈选范围同时标为施工区域；验收完成后换成你选择的建筑类别，施工区域消失。';
   }
 }
 function openItemDialog(ctx) {
@@ -1485,7 +1551,7 @@ function openItemDialog(ctx) {
   if (ctx.mode === 'edit') {
     byId('itemDialogSub').textContent = admin ? '管理员可以编辑任意状态条目的内容、图例和显示样式。修改会写入经过记录。' : (targetMode ? '修改名称、用途和想成为的建筑类别；保存后生效，驳回状态下再点「重新提交审批」。' : '修改名称和用途；保存后生效，驳回状态下再点「重新提交审批」。');
   } else if (type === 'building') {
-    byId('itemDialogSub').textContent = admin ? '管理员直接创建图钉，立即生效（默认状态为「建设中…」）。可调整标签大小和左右位置。' : '已在地图上圈出大概位置；图钉固定为 40% 大小并先显示为「规划中」。选择想成为的建筑类别后提交审核，管理员通过后变为「建设中」，验收完成后显示成该建筑类别。';
+    byId('itemDialogSub').textContent = admin ? '管理员直接创建图钉，立即生效（默认状态为「建设中…」）。可调整标签大小和左右位置。' : '已在地图上圈出大概位置；图钉固定为 40% 大小并先显示为「规划中」。选择想成为的建筑类别后提交审核，管理员通过后变为「建设中」，圈选范围标为「施工区域」；验收完成后显示成该建筑类别，施工区域消失。';
   } else if (type === 'road') {
     byId('itemDialogSub').textContent = admin ? '管理员直接创建道路，立即生效（默认状态为「建设中…」）。可调整道路宽度。' : '这条道路已经画好。选择图例类别后提交，进入「待审批」；管理员通过后状态变为「建设中…」。';
   } else {
@@ -1985,6 +2051,20 @@ function onPointerDown(e) {
     updateOptionsBar(); scheduleOverlay(); updateCursor(p);
     return;
   }
+  if (currentTool === 'measure') {
+    if (e.cancelable) e.preventDefault();
+    if (!isInsideMap(p)) return;
+    const q = { x: clamp(p.x, 0, MAP_W), y: clamp(p.y, 0, MAP_H) };
+    if (measureDraft) {
+      const a = measureDraft.start;
+      if (Math.hypot(q.x - a.x, q.y - a.y) * view.scale < 4) { showToast('起点和终点太近，请选择更远的终点'); return; }
+      measureResult = { a: a, b: q }; measureDraft = null;
+    } else {
+      measureResult = null; measureDraft = { start: q, hover: q };
+    }
+    updateOptionsBar(); scheduleOverlay(); updateCursor(p);
+    return;
+  }
   if (currentTool === 'road' && isAdmin()) {
     if (!isInsideMap(p)) return;
     if (e.cancelable) e.preventDefault();
@@ -2018,6 +2098,10 @@ function onPointerMove(e) {
     const p2 = screenToMap(e.clientX, e.clientY);
     if (p2) { currentHoverMap = p2; updateCoords(p2); }
     return;
+  }
+  if (measureDraft && currentTool === 'measure') {
+    measureDraft.hover = { x: clamp(p.x, 0, MAP_W), y: clamp(p.y, 0, MAP_H) };
+    updateCoords(p); updateOptionsBar(); scheduleOverlay(); updateCursor(p); return;
   }
   updateCoords(p);
   if (roadDraft && (currentTool === 'road' || currentTool === 'zone') && (roadDraft.kind || 'road') === currentTool) { roadDraft.hover = { x: p.x, y: p.y }; scheduleOverlay(); }
@@ -2088,6 +2172,9 @@ function onKeyDown(e) {
   const key = (e.key || '').toLowerCase();
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (key === 'escape') {
+    if (measureDraft || measureResult) {
+      measureDraft = null; measureResult = null; updateOptionsBar(); scheduleOverlay(); updateCursor(currentHoverMap); return;
+    }
     if (areaDraft) {
       const ad = areaDraft; areaDraft = null;
       try { byId('gl').releasePointerCapture(ad.pointerId); } catch (err) {}
@@ -2110,7 +2197,7 @@ function onKeyDown(e) {
   if (key === 'f') { fitAll(); return; }
   if (key === '0') { fitFocus(); return; }
   if (key === 'g') { toggleGrid(); return; }
-  const tools = { v: 'select', h: 'pan', b: 'building', r: 'road', z: 'zone' };
+  const tools = { v: 'select', h: 'pan', b: 'building', r: 'road', z: 'zone', m: 'measure' };
   if (tools[key] && !e.ctrlKey && !e.metaKey) {
     if ((tools[key] === 'road' || tools[key] === 'zone') && !isAdmin()) return;
     setTool(tools[key]);
@@ -2151,7 +2238,7 @@ function expireSession(message) {
   stopPolling();
   document.querySelectorAll('dialog[open]').forEach(function (d) { try { d.close(); } catch (err) {} });
   server = { rev: -1, me: null, users: [], items: [] }; usersById = new Map();
-  selectedId = null; roadDraft = null; areaDraft = null; currentTool = 'select'; panDrag = null; moveDrag = null; spaceDown = false;
+  selectedId = null; roadDraft = null; areaDraft = null; measureDraft = null; measureResult = null; currentTool = 'select'; panDrag = null; moveDrag = null; spaceDown = false;
   document.body.classList.remove('is-admin');
   scheduleOverlay(); updateCursor(null);
   showAuth(message || '登录已过期，请重新登录。');
@@ -2159,7 +2246,7 @@ function expireSession(message) {
 async function enterApp(st, resetTab) {
   byId('authView').hidden = true; byId('appView').hidden = false;
   if (resetTab) {
-    selectedId = null; roadDraft = null; areaDraft = null; currentTool = 'select';
+    selectedId = null; roadDraft = null; areaDraft = null; measureDraft = null; measureResult = null; currentTool = 'select';
     activeTab = st.me.role === 'admin' ? 'queue' : 'all';
     clearUndoHistory();
   }
@@ -2190,7 +2277,7 @@ async function doLogout() {
   try { await api('/logout', { method: 'POST' }); } catch (err) {}
   stopPolling();
   server = { rev: -1, me: null, users: [], items: [] }; usersById = new Map();
-  selectedId = null; roadDraft = null; areaDraft = null; currentTool = 'select'; panDrag = null; moveDrag = null; spaceDown = false;
+  selectedId = null; roadDraft = null; areaDraft = null; measureDraft = null; measureResult = null; currentTool = 'select'; panDrag = null; moveDrag = null; spaceDown = false;
   document.body.classList.remove('is-admin');
   document.querySelectorAll('dialog[open]').forEach(function (d) { try { d.close(); } catch (err) {} });
   byId('loginForm').reset(); byId('loginPassword').value = '';
@@ -2306,6 +2393,7 @@ window.__mcSite = {
   get draft() { return roadDraft; },
   get selectedId() { return selectedId; },
   get activeTab() { return activeTab; },
+  get measure() { return { draft: measureDraft, result: measureResult }; },
   mapToClient: mapToClient, screenToMap: screenToMap,
   fitFocus: fitFocus, fitAll: fitAll, getBuildingLayout: getBuildingLayout
 };

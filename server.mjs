@@ -157,7 +157,9 @@ for (const it of data.items) {
     }
     if (it.labelScale !== 0.4) { it.labelScale = 0.4; submissionMigrated = true; }
     if (it.labelSide !== 'auto') { it.labelSide = 'auto'; submissionMigrated = true; }
-    if (!it.range || typeof it.range !== 'object' || !(Number(it.range.rx) > 0) || !(Number(it.range.ry) > 0)) {
+    if (it.status === 'completed') {
+      if (it.range !== undefined) { delete it.range; submissionMigrated = true; }
+    } else if (!it.range || typeof it.range !== 'object' || !(Number(it.range.rx) > 0) || !(Number(it.range.ry) > 0)) {
       it.range = { rx: 64, ry: 48 }; submissionMigrated = true;
     }
     const wantCategory = it.status === 'completed' ? it.targetCategoryId : (it.status === 'in_progress' || it.status === 'acceptance_pending') ? 'construction' : 'planning';
@@ -317,6 +319,8 @@ function validateItemFields(body, target) {
   return target;
 }
 function applyCategoryForStatus(item, status) {
+  // 完工（已建成）后，普通用户申请时圈出的范围不再作为施工区域展示或保留。
+  if (item.type === 'building' && status === 'completed') delete item.range;
   if (item.type === 'building' && item.targetCategoryId && TARGET_CATEGORY_IDS.indexOf(item.targetCategoryId) >= 0) {
     if (status === 'completed') item.categoryId = item.targetCategoryId;
     else if (status === 'in_progress' || status === 'acceptance_pending') item.categoryId = 'construction';
@@ -755,7 +759,7 @@ async function handleRestoreItem(req, res, id) {
     const ls = Number(s.labelScale); base.labelScale = Number.isFinite(ls) && ls > 0 ? clamp7(ls, 0.3, 2.0) : 1;
     base.labelSide = (s.labelSide === 'left' || s.labelSide === 'right') ? s.labelSide : 'auto';
     if (s.targetCategoryId !== undefined) base.targetCategoryId = validTargetCategoryId(s.targetCategoryId);
-    if (s.range !== undefined) base.range = validRange(s.range);
+    if (s.range !== undefined && base.status !== 'completed') base.range = validRange(s.range);
   } else {
     base.name = String(s.name == null ? '' : s.name).trim().slice(0, 40);
     base.points = validPoints(s.points);
