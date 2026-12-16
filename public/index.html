@@ -6,7 +6,7 @@
 <title>东北小巴黎规划台</title>
 <meta name="theme-color" content="#1b2823">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 44 44%27%3E%3Crect width=%2744%27 height=%2744%27 rx=%279%27 fill=%27%23192721%27/%3E%3Cpath d=%27M22 5 37 13v18L22 39 7 31V13Z%27 fill=%27%23eab04d%27/%3E%3Cpath d=%27M7 13 22 21v18L7 31Z%27 fill=%27%233c5b4e%27/%3E%3Cpath d=%27M37 13 22 21v18l15-8Z%27 fill=%27%232a463c%27/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261216-6">
+<link rel="stylesheet" href="styles.css?v=20261216-7">
 </head>
 <body>
 <section class="auth-view" id="authView" aria-label="登录">
@@ -177,11 +177,14 @@
     </div>
     <div class="field" id="itemImageField" hidden>
       <label for="itemImageInput">建筑情况图片 <span>可选 · 1 张 · PNG / JPG / WebP · ≤12 MB</span></label>
-      <input id="itemImageInput" type="file" accept="image/png,image/jpeg,image/webp">
-      <div class="item-image-pick" id="itemImagePick" hidden>
-        <img id="itemImagePreview" alt="所选建筑情况图片预览">
-        <div class="item-image-pick-info"><b id="itemImageName"></b><small id="itemImageMeta"></small></div>
-        <button type="button" class="mini-btn" id="itemImageClear">清除所选图片</button>
+      <div class="item-image-drop" id="itemImageDrop">
+        <div class="item-image-drop-lead">把图片拖到这里，或点击下方选择文件</div>
+        <input id="itemImageInput" type="file" accept="image/png,image/jpeg,image/webp">
+        <div class="item-image-pick" id="itemImagePick" hidden>
+          <img id="itemImagePreview" alt="所选建筑情况图片预览">
+          <div class="item-image-pick-info"><b id="itemImageName"></b><small id="itemImageMeta"></small></div>
+          <button type="button" class="mini-btn" id="itemImageClear">清除所选图片</button>
+        </div>
       </div>
       <p class="field-help" id="itemImageHelp">可用于审核员查看建筑现场；提交后也能在详情中补传或更换。</p>
     </div>
@@ -319,6 +322,6 @@
 </dialog>
 
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=20261216-6"></script>
+<script src="app.js?v=20261216-7"></script>
 </body>
 </html>

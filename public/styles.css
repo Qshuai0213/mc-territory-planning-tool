@@ -858,3 +858,16 @@ dialog.image-viewer-dialog::backdrop { background: rgba(4, 8, 6, .8); -webkit-ba
 
 #itemImageClear { flex: none; padding: 5px 9px; border: 1px solid rgba(45, 65, 52, .25); border-radius: 7px; background: rgba(255, 255, 255, .66); color: #334d3d; font-size: 10.5px; font-weight: 600; line-height: 1.4; cursor: pointer; white-space: nowrap; opacity: 1; }
 #itemImageClear:hover { background: #fff9ec; border-color: rgba(45, 65, 52, .42); color: #1f3328; }
+
+
+/* ————— 图片拖拽上传区 ————— */
+.item-image-drop { margin-top: 7px; padding: 9px 10px 10px; border: 1px dashed rgba(55, 72, 57, .28); border-radius: 11px; background: rgba(255, 253, 247, .38); transition: border-color .15s, background .15s, box-shadow .15s; }
+.item-image-drop-lead { display: flex; align-items: center; gap: 6px; margin-bottom: 7px; color: #6d725c; font-size: 10.5px; line-height: 1.4; font-weight: 500; }
+.item-image-drop-lead::before { content: '⇣'; color: #b68738; font-size: 13px; font-weight: 700; line-height: 1; }
+.item-image-drop.is-dragover { border-color: #c18a34; background: rgba(255, 218, 148, .23); box-shadow: 0 0 0 3px rgba(234, 176, 77, .16); }
+.item-image-drop.is-dragover .item-image-drop-lead { color: #62481c; font-weight: 700; }
+.item-image-drop .item-image-pick { margin-top: 7px; background: rgba(255, 253, 247, .7); }
+.detail-photo-card { border: 1px solid transparent; transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease; }
+.detail-photo-card.is-dragover { border-color: #cf972f; background: rgba(255, 229, 168, .42); box-shadow: 0 0 0 3px rgba(234, 176, 77, .18); }
+.detail-photo-card.is-dragover .detail-photo-empty { border-color: #c8953c; background: rgba(255, 239, 199, .8); color: #6d5224; }
+.detail-photo-card[data-image-drop="1"] .detail-photo-empty { border-style: dashed; }

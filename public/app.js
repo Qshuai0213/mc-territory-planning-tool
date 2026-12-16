@@ -179,6 +179,12 @@ function validateItemImageFile(file) {
   if (!(file.size > 0)) return '图片内容为空';
   return '';
 }
+function isFileDragEvent(e) {
+  const dt = e && e.dataTransfer; if (!dt) return false;
+  const types = dt.types; if (!types) return false;
+  for (let i = 0; i < types.length; i++) { if (types[i] === 'Files') return true; }
+  return false;
+}
 function fileSizeLabel(n) {
   const size = Number(n) || 0;
   if (size >= 1024 * 1024) return (size / 1024 / 1024).toFixed(1) + ' MB';
@@ -404,16 +410,16 @@ function detailActionHtml(item) {
 function itemImageSectionHtml(item) {
   if (!item || item.type !== 'building') return '';
   const img = item.image, manage = canManageItemImage(item);
-  let h = '<div class="detail-card detail-photo-card"><div class="detail-label">BUILDING PHOTO · 建筑情况图片</div>';
+  let h = '<div class="detail-card detail-photo-card" data-image-drop="' + (manage ? '1' : '0') + '" data-item-id="' + esc(item.id) + '"><div class="detail-label">BUILDING PHOTO · 建筑情况图片</div>';
   if (img) {
     h += '<button type="button" class="detail-photo-btn" data-action="view-image" title="点击查看大图" aria-label="查看建筑情况大图"><img src="' + esc(itemImageUrl(item)) + '" alt="' + esc((item.name || '建筑') + ' 的情况图片') + '" loading="lazy"></button>';
     h += '<div class="detail-photo-meta"><span>' + esc(img.originalName || '建筑情况图片') + ' · ' + esc(fileSizeLabel(img.size)) + '</span><span>上传：' + esc(img.uploadedByName || img.uploadedBy || '管理员') + ' · ' + esc(fmtDateTime(img.uploadedAt || item.updatedAt || '')) + '</span></div>';
   } else {
-    h += '<div class="detail-photo-empty">' + (manage ? '还没有建筑情况图片，可以点下方按钮上传 1 张。' : '还没有建筑情况图片。') + '</div>';
+    h += '<div class="detail-photo-empty">' + (manage ? '还没有建筑情况图片：把图片拖到这里，或点击下方按钮上传 1 张。' : '还没有建筑情况图片。') + '</div>';
   }
   if (manage) {
     h += '<div class="detail-photo-actions"><button type="button" class="btn-act" data-act="image-upload">' + (img ? '更换图片' : '上传图片') + '</button>' + (img ? '<button type="button" class="btn-act danger" data-act="image-remove">移除图片</button>' : '') + '</div>';
-    h += '<div class="direct-hint">支持 PNG / JPG / WebP，单张不超过 12 MB；每个建筑只保留 1 张情况图片。</div>';
+    h += '<div class="direct-hint">支持 PNG / JPG / WebP，单张不超过 12 MB；每个建筑只保留 1 张情况图片。' + (img ? '可直接把新图片拖到这里替换。' : '可直接把图片拖到这里上传。') + '</div>';
   }
   h += '</div>';
   return h;
@@ -1622,13 +1628,13 @@ function clearItemDialogImage() {
   const prev = byId('itemImagePreview'); if (prev) prev.removeAttribute('src');
   const nm = byId('itemImageName'); if (nm) nm.textContent = '';
   const meta = byId('itemImageMeta'); if (meta) meta.textContent = '';
+  const drop = byId('itemImageDrop'); if (drop) drop.classList.remove('is-dragover');
 }
 function setItemDialogImageVisible(show) {
   const f = byId('itemImageField'); if (f) f.hidden = !show;
   clearItemDialogImage();
 }
-function onItemDialogImageChange() {
-  const input = byId('itemImageInput'); const file = input && input.files && input.files[0];
+function acceptItemDialogImageFile(file) {
   const errEl = byId('itemDialogError');
   if (!file) { clearItemDialogImage(); return; }
   const bad = validateItemImageFile(file);
@@ -1639,8 +1645,12 @@ function onItemDialogImageChange() {
   itemDialogImageObjectUrl = URL.createObjectURL(file);
   byId('itemImagePreview').src = itemDialogImageObjectUrl;
   byId('itemImageName').textContent = file.name || '建筑情况图片';
-  byId('itemImageMeta').textContent = fileSizeLabel(file.size) + ' · 等待提交时上传';
+  byId('itemImageMeta').textContent = fileSizeLabel(file.size) + ' · 已就绪（可拖拽或选择替换） · 提交时上传';
   byId('itemImagePick').hidden = false;
+}
+function onItemDialogImageChange() {
+  const input = byId('itemImageInput'); const file = input && input.files && input.files[0];
+  acceptItemDialogImageFile(file || null);
 }
 function openItemDialog(ctx) {
   const admin = isAdmin();
@@ -2467,6 +2477,26 @@ function bindDialogs() {
   byId('itemDialog').addEventListener('close', function () { itemDialogCtx = null; clearItemDialogImage(); });
   byId('itemImageInput').addEventListener('change', onItemDialogImageChange);
   byId('itemImageClear').addEventListener('click', clearItemDialogImage);
+  const imgDrop = byId('itemImageDrop');
+  ['dragenter', 'dragover'].forEach(function (type) {
+    imgDrop.addEventListener(type, function (e) {
+      if (!isFileDragEvent(e)) return;
+      e.preventDefault(); e.stopPropagation();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      imgDrop.classList.add('is-dragover');
+    });
+  });
+  imgDrop.addEventListener('dragleave', function (e) {
+    if (e.relatedTarget && imgDrop.contains(e.relatedTarget)) return;
+    imgDrop.classList.remove('is-dragover');
+  });
+  imgDrop.addEventListener('drop', function (e) {
+    if (!isFileDragEvent(e)) return;
+    e.preventDefault(); e.stopPropagation();
+    imgDrop.classList.remove('is-dragover');
+    const files = e.dataTransfer && e.dataTransfer.files;
+    if (files && files[0]) acceptItemDialogImageFile(files[0]);
+  });
   byId('detailImageInput').addEventListener('change', function () { const f = this.files && this.files[0]; this.value = ''; if (f) uploadDetailImage(f); });
   const viewer = byId('imageViewerDialog');
   byId('imageViewerX').addEventListener('click', function () { viewer.close(); });
@@ -2533,7 +2563,33 @@ function bindAppEvents() {
   byId('btnZoomFit').addEventListener('click', function () { fitAll(); this.blur(); });
   byId('btnDraftDone').addEventListener('click', function () { finishRoadDraft(); this.blur(); });
   byId('btnDraftCancel').addEventListener('click', function () { cancelRoadDraft(); this.blur(); });
-  byId('sidebarBody').addEventListener('click', onSidebarClick);
+  const sb = byId('sidebarBody');
+  sb.addEventListener('click', onSidebarClick);
+  const detailDropZone = function (e) { return e.target && e.target.closest ? e.target.closest('.detail-photo-card[data-image-drop="1"]') : null; };
+  ['dragenter', 'dragover'].forEach(function (type) {
+    sb.addEventListener(type, function (e) {
+      const zone = detailDropZone(e); if (!zone || !isFileDragEvent(e)) return;
+      e.preventDefault(); e.stopPropagation();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      zone.classList.add('is-dragover');
+    });
+  });
+  sb.addEventListener('dragleave', function (e) {
+    const zone = detailDropZone(e); if (!zone) return;
+    if (e.relatedTarget && zone.contains(e.relatedTarget)) return;
+    zone.classList.remove('is-dragover');
+  });
+  sb.addEventListener('drop', function (e) {
+    const zone = detailDropZone(e); if (!zone || !isFileDragEvent(e)) return;
+    e.preventDefault(); e.stopPropagation();
+    zone.classList.remove('is-dragover');
+    const files = e.dataTransfer && e.dataTransfer.files;
+    if (!files || !files[0] || !zone.dataset.itemId || actionBusy) return;
+    detailImageTargetId = zone.dataset.itemId;
+    uploadDetailImage(files[0]);
+  });
+  window.addEventListener('dragover', function (e) { if (isFileDragEvent(e)) e.preventDefault(); });
+  window.addEventListener('drop', function (e) { if (isFileDragEvent(e)) e.preventDefault(); });
 
   const cv = byId('gl');
   cv.addEventListener('pointerdown', onPointerDown);
