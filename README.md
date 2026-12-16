@@ -177,7 +177,8 @@ mc-plan-website/
 
 - **按需渲染**：Three.js 地图只在脏标记或倾斜动画时调度 `requestAnimationFrame`，页面空闲时不会持续 60fps 空转。
 - **轻量轮询**：每 4 秒先请求 `/api/rev`（约 20 字节）；版本号未变不拉取完整 `/api/state`，页面在后台标签页时暂停轮询，回到页面后立即补同步。
-- **静态资源缓存**：HTML 使用 `no-cache` + ETag 协商；带 `?v=` 版本参数的 JS / CSS / 底图使用 `public, max-age=31536000, immutable`；未带版本号的静态文件走 ETag / Last-Modified，条件请求返回 304。
+- **静态资源缓存**：HTML 使用 `no-cache` + ETag 协商；带 `?v=` 版本参数的 JS / CSS / 底图使用 `public, max-age=31536000, immutable`；自定义底图 `/api/map-base?v=版本` 同样长期 immutable 缓存并支持 ETag / 304；未带版本号的静态文件走 ETag / Last-Modified，条件请求返回 304。
+- **登录背景延迟加载**：登录界面初始隐藏，只有未登录时才加载 500 KB 的默认底图背景；已登录进入地图时不会重复下载背景图。
 - **传输压缩**：生产 Nginx 开启 gzip（包含 `text/javascript`、CSS、JSON、SVG），并启用 `Vary: Accept-Encoding`；建议保持 Nginx 压缩并放在 HTTPS 反向代理后。
 
 ## 接口简表（前端已全部使用）

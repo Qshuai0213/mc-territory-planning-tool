@@ -433,10 +433,21 @@ function serveCustomBaseMap(req, res) {
   const fp = bm && bm.file ? path.join(UPLOAD_DIR, path.basename(bm.file)) : '';
   if (!fp || !fs.existsSync(fp)) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end('No custom base map'); return; }
   const st = fs.statSync(fp);
-  res.writeHead(200, { 'Content-Type': bm.mime || 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': 'no-cache' });
+  const versioned = /[?&]v=/.test(req.url || '');
+  const etag = 'W/"map-' + st.size.toString(16) + '-' + Math.floor(st.mtimeMs).toString(16) + '"';
+  const lastModified = st.mtime.toUTCString();
+  const cacheControl = versioned ? 'public, max-age=31536000, immutable' : 'public, no-cache';
+  const inm = req.headers['if-none-match'];
+  let notModified = false;
+  if (inm) notModified = String(inm).split(',').some(function (tag) { const t = tag.trim(); return t === '*' || t === etag || t === etag.replace(/^W\//, ''); });
+  else if (req.headers['if-modified-since']) { const ims = Date.parse(String(req.headers['if-modified-since'])); notModified = Number.isFinite(ims) && Math.floor(st.mtimeMs / 1000) <= Math.floor(ims / 1000); }
+  const headers = Object.assign({ 'Content-Type': bm.mime || 'application/octet-stream', 'Cache-Control': cacheControl, 'ETag': etag, 'Last-Modified': lastModified, 'X-Content-Type-Options': 'nosniff' }, {});
+  if (notModified) { res.writeHead(304, headers); res.end(); return; }
+  res.writeHead(200, Object.assign({ 'Content-Length': st.size }, headers));
   if (req.method === 'HEAD') { res.end(); return; }
   fs.createReadStream(fp).pipe(res);
 }
+
 async function handleBaseMapUpload(req, res) {
   const admin = requireAdmin(req);
   const buf = await readBinaryBody(req, MAX_MAP_BYTES);
