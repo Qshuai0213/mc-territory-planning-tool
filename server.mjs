@@ -227,9 +227,9 @@ function itemsForUser(user) {
 }
 function mapBaseInfo() {
   const bm = data.baseMap;
-  if (!bm || !bm.file) return { custom: false, version: 0, url: 'assets/map-base.png' };
+  if (!bm || !bm.file) return { custom: false, version: 0, url: 'assets/map-base.png?v=1' };
   const fp = path.join(UPLOAD_DIR, path.basename(bm.file));
-  if (!fs.existsSync(fp)) return { custom: false, version: 0, url: 'assets/map-base.png' };
+  if (!fs.existsSync(fp)) return { custom: false, version: 0, url: 'assets/map-base.png?v=1' };
   return {
     custom: true, version: bm.version || 1, url: '/api/map-base?v=' + (bm.version || 1),
     fileName: bm.originalName || '', mime: bm.mime || '', size: bm.size || 0,
@@ -835,6 +835,11 @@ async function handleApi(req, res, url) {
   const p = url.pathname;
   const method = req.method || 'GET';
   if (p === '/api/health' && method === 'GET') return sendJson(res, 200, { ok: true, rev: data.rev, now: nowIso() });
+  if (p === '/api/rev' && method === 'GET') {
+    const revUser = currentUser(req);
+    if (!revUser) throw new HttpError(401, '请先登录');
+    return sendJson(res, 200, { ok: true, rev: data.rev });
+  }
   if (p === '/api/state' && method === 'GET') {
     const user = currentUser(req);
     if (!user) throw new HttpError(401, '请先登录');
@@ -889,11 +894,25 @@ function serveStatic(req, res, url) {
   fs.stat(file, function (err, st) {
     if (err || !st.isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Not Found'); return; }
     const ext = path.extname(file).toLowerCase();
-    res.writeHead(200, {
+    const etag = 'W/"' + st.size.toString(16) + '-' + Math.floor(st.mtimeMs).toString(16) + '"';
+    const lastModified = st.mtime.toUTCString();
+    // 版本化静态资源（?v=...）可长期缓存；HTML 每次协商，其余资源走 ETag / Last-Modified 校验。
+    const versioned = /[?&]v=/.test(url.search || '');
+    const cacheControl = ext === '.html' ? 'no-cache' : (versioned ? 'public, max-age=31536000, immutable' : 'public, max-age=86400, must-revalidate');
+    let notModified = false;
+    const inm = req.headers['if-none-match'];
+    if (inm) {
+      notModified = String(inm).split(',').some(function (tag) { const t = tag.trim(); return t === '*' || t === etag || t === etag.replace(/^W\//, ''); });
+    } else if (req.headers['if-modified-since']) {
+      const ims = Date.parse(String(req.headers['if-modified-since']));
+      notModified = Number.isFinite(ims) && Math.floor(st.mtimeMs / 1000) <= Math.floor(ims / 1000);
+    }
+    const cacheHeaders = { 'Cache-Control': cacheControl, 'ETag': etag, 'Last-Modified': lastModified };
+    if (notModified) { res.writeHead(304, cacheHeaders); res.end(); return; }
+    res.writeHead(200, Object.assign({
       'Content-Type': MIME[ext] || 'application/octet-stream',
-      'Content-Length': st.size,
-      'Cache-Control': 'no-cache'
-    });
+      'Content-Length': st.size
+    }, cacheHeaders));
     if (req.method === 'HEAD') { res.end(); return; }
     fs.createReadStream(file).pipe(res);
   });

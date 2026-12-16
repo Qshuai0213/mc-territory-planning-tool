@@ -1450,7 +1450,7 @@ function loadImage(url) {
 }
 function baseMapRequestUrl() {
   const b = server.baseMap;
-  return b && b.custom && b.url ? b.url : 'assets/map-base.png';
+  return b && b.custom && b.url ? b.url : 'assets/map-base.png?v=1';
 }
 function baseMapKey() {
   const b = server.baseMap;
@@ -2404,13 +2404,19 @@ function markSynced() { lastSyncAt = new Date(); setSyncState('ok', '已同步 '
 async function refreshState(manual) {
   if (pollBusy || !server.me) return;
   if (byId('appView').hidden) return;
+  if (document.hidden && !manual) return;
   pollBusy = true;
   const sentRev = server.rev;
   if (manual) setSyncState('ok', '同步中…');
   try {
-    const st = await api('/state');
+    // 后台轮询只取极小的版本号；有变化才拉取完整状态，空闲时几乎不传数据。
+    const revInfo = await api('/rev');
     if (!server.me) return;
-    if (server.rev === sentRev && st.rev !== server.rev) applyServerState(st);
+    if (server.rev === sentRev && revInfo.rev !== server.rev) {
+      const st = await api('/state');
+      if (!server.me) return;
+      if (server.rev === sentRev && st.rev !== server.rev) applyServerState(st);
+    }
     markSynced();
   } catch (err) {
     if (err.status === 401) { expireSession('登录已过期，请重新登录。'); }

@@ -156,9 +156,17 @@ mc-plan-website/
 └─ preview-*.png          界面预览
 ```
 
+## 性能
+
+- **按需渲染**：Three.js 地图只在脏标记或倾斜动画时调度 `requestAnimationFrame`，页面空闲时不会持续 60fps 空转。
+- **轻量轮询**：每 4 秒先请求 `/api/rev`（约 20 字节）；版本号未变不拉取完整 `/api/state`，页面在后台标签页时暂停轮询，回到页面后立即补同步。
+- **静态资源缓存**：HTML 使用 `no-cache` + ETag 协商；带 `?v=` 版本参数的 JS / CSS / 底图使用 `public, max-age=31536000, immutable`；未带版本号的静态文件走 ETag / Last-Modified，条件请求返回 304。
+- **传输压缩**：生产 Nginx 开启 gzip（包含 `text/javascript`、CSS、JSON、SVG），并启用 `Vary: Accept-Encoding`；建议保持 Nginx 压缩并放在 HTTPS 反向代理后。
+
 ## 接口简表（前端已全部使用）
 
 - `GET /api/state` — 当前登录用户能看到的规划、用户目录、图例与底图信息
+- `GET /api/rev` — 仅返回 `{ok, rev}` 的小响应（需登录），供前端轮询判断是否需要拉取完整 `/api/state`
 - `POST /api/login`、`POST /api/logout`、`POST /api/account/password`（自助注册 `/api/register` 已关闭）
 - 管理员：`POST /api/users`（游戏内 ID + 初始密码 + 角色；开账号）、`POST /api/users/:id/password`（重置他人密码并使其旧会话失效）
 - 管理员：`POST /api/map-base`（原始图片上传，≤12 MB；PNG/JPG/WebP）、`GET /api/map-base`（读取自定义底图）、`POST /api/map-base/reset`（恢复默认底图）
