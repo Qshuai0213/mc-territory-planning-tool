@@ -7,6 +7,16 @@
 <meta name="theme-color" content="#1b2823">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 44 44%27%3E%3Crect width=%2744%27 height=%2744%27 rx=%279%27 fill=%27%23192721%27/%3E%3Cpath d=%27M22 5 37 13v18L22 39 7 31V13Z%27 fill=%27%23eab04d%27/%3E%3Cpath d=%27M7 13 22 21v18L7 31Z%27 fill=%27%233c5b4e%27/%3E%3Cpath d=%27M37 13 22 21v18l15-8Z%27 fill=%27%232a463c%27/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css?v=20261216-17">
+<style id="territory3d-style">
+.t3d-overlay{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;background:#08110d;color:#f0e6cf}
+.t3d-overlay[hidden]{display:none}
+.t3d-bar{flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 18px;background:#0d1a15;border-bottom:1px solid rgba(240,222,183,.18);font-family:'Microsoft YaHei UI','Microsoft YaHei',sans-serif}
+.t3d-bar b{display:block;font-size:16px;letter-spacing:.04em}.t3d-bar span{display:block;margin-top:2px;font-size:11.5px;color:rgba(240,230,207,.55)}
+.t3d-back{border:1px solid rgba(234,176,77,.45);background:rgba(234,176,77,.12);color:#f7d18f;border-radius:8px;padding:7px 14px;cursor:pointer;font:inherit;font-size:12.5px}
+.t3d-back:hover{background:rgba(234,176,77,.22)}
+.t3d-frame{flex:1;width:100%;min-height:0;border:0;display:block;background:#0c1512}
+body.t3d-open{overflow:hidden}
+</style>
 </head>
 <body>
 <section class="auth-view" id="authView" aria-label="登录" hidden>
@@ -128,7 +138,7 @@
         <button class="vb-btn" id="btnGrid" aria-pressed="true" title="显示 / 隐藏 16 格辅助网格 (G)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1.6"/><path d="M4 9.33h16M4 14.66h16M9.33 4v16M14.66 4v16"/></svg><span>网格</span>
         </button>
-        <button class="vb-btn" id="btnTilt" aria-pressed="false" title="切换立体视角">
+        <button class="vb-btn" id="btnTilt" aria-pressed="false" title="查看领地 3D 模型">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 20.2 7.4v9.2L12 21.2 3.8 16.6V7.4z"/><path d="M3.8 7.4 12 12l8.2-4.6M12 12v9.2"/></svg><span>立体</span>
         </button>
         <button class="vb-btn admin-only vb-undo" id="btnUndo" title="撤销 (Ctrl+Z)" aria-label="撤销" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/></svg></button>
@@ -333,6 +343,11 @@
 </dialog>
 
 <script src="vendor/three.min.js?v=1"></script>
-<script src="app.js?v=20261217-1"></script>
+<script src="app.js?v=20261217-3"></script>
+<div class="t3d-overlay" id="territory3dOverlay" hidden aria-hidden="true">
+  <div class="t3d-bar"><div><b>领地 3D 模型</b><span>左键拖动旋转 · 滚轮缩放 · 右键拖动平移 · WASD 移动 · Esc 返回规划</span></div><button type="button" class="t3d-back" id="territory3dClose">返回规划</button></div>
+  <iframe class="t3d-frame" id="territory3dFrame" title="领地 3D 模型" loading="lazy"></iframe>
+</div>
+<script src="territory3d.js?v=1"></script>
 </body>
 </html>

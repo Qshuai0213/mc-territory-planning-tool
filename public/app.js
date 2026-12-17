@@ -2715,7 +2715,7 @@ function bindAppEvents() {
     if (b) { e.preventDefault(); openLegendDialog(); }
   });
   byId('btnGrid').addEventListener('click', function () { toggleGrid(); this.blur(); });
-  byId('btnTilt').addEventListener('click', function () { toggleTilt(); this.blur(); });
+  byId('btnTilt').addEventListener('click', function () { window.openTerritory3D(); this.blur(); });
   byId('btnZoomIn').addEventListener('click', function () { zoomCenter(1.22); this.blur(); });
   byId('btnZoomOut').addEventListener('click', function () { zoomCenter(1 / 1.22); this.blur(); });
   byId('btnZoomFit').addEventListener('click', function () { fitAll(); this.blur(); });
