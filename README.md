@@ -8,13 +8,13 @@
 
 规划台右上角「立体」按钮会打开领地 3D 模型全屏浏览层（5.41 MB 不减面的轻量模型）。左键拖动旋转、滚轮缩放、右键拖动平移、WASD 移动；按「返回规划」或 Esc 回到 2D 规划台。3D 浏览不影响现有规划数据与操作。当前仅 A 站（eyescloud.club）启用该入口；B 站暂保持 v1.2.4，3D 建模先留空。3D 浏览页显示截止日期：2026-12-17（今天）。
 
-主 2D 规划台顶部状态区也会显示当前底图更新日期（由 `server.baseMap.uploadedAt` 动态格式化，换底图后自动更新，当前为 2026-12-16）。登录页的「巴黎自由市场股市系统」按钮已改为 **A 站自托管入口** `/stock/`，点击后在新标签页打开市场、意见箱与股权交易所。
+主 2D 规划台顶部状态区也会显示当前底图更新日期（由 `server.baseMap.uploadedAt` 动态格式化，换底图后自动更新，当前为 2026-12-16）。登录页的「巴黎自由市场股市系统」按钮已改为 **A 站自托管入口** `/stock/`，点击后在新标签页进入独立的 **股权交易所**（原领地介绍、市场、意见箱门户已移除）。
 
 ## 巴黎自由市场股市系统（自托管于 A 站）
 
-- 在线入口：`https://eyescloud.club/stock/`（市场 `/stock/market.html`、股权交易所 `/stock/shares/`）
+- 在线入口：`https://eyescloud.club/stock/`（股权交易所首页；`/stock/login.html` 登录/注册、`/stock/admin.html` 管理后台；旧 `/stock/shares/` 自动跳转）
 - 源码目录：`stock-system/`
-  - `public/`：静态页面与图片，已把根路径与内联 API 地址改写到 `/stock/` 下
+  - `public/`：只保留股权交易所（首页/登录注册/管理后台/样式/像素纹理），已改为 Minecraft 像素风与手机响应式；原领地介绍、市场、意见箱已删除；内联 API 地址均为 `/stock/api`
   - `api.cjs`：保留原云函数业务逻辑，数据库访问改为本地适配层
   - `local-db.cjs`：本地 JSON 行存储，兼容原 PostgREST 查询/写入语法
   - `server.mjs`：同时提供 `/stock/` 静态文件与 `/stock/api/`，无需云函数 SDK
@@ -22,7 +22,8 @@
 - 服务器 A：`/opt/paris-market/app`（应用，root 只读）与 `/opt/paris-market/data/db.json`（私有数据库，parismarket 600）；密钥配置在 `/opt/paris-market/stock.env`（640）
 - `paris-market.service`：独立用户 `parismarket`，监听 `127.0.0.1:3220`，启用并随系统启动
 - Nginx：A 站 HTTPS 新增 `/stock` → `/stock/`，`/stock/` 反代到 `127.0.0.1:3220`；原 `/` 规划台不受影响
-- 初始数据来自 2026-12-17 21:13 的打包快照（2 个账号、1 家公司、2 个店铺、10 个邀请码）；包含密码哈希的快照与数据库不入 Git、不放在 public 目录
+- 初始数据来自 2026-12-17 21:13 的打包快照（2 个账号、1 家公司、10 个邀请码等）；包含密码哈希的快照与数据库不入 Git、不放在 public 目录
+- 管理后台 `admin.html` 原样保留（公司、股东、公告、营收、邀请码、账号、日志、备份等）；未登录会跳登录页
 - B 站未部署此系统，仍为 v1.2.4
 
 ## 启动

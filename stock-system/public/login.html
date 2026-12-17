@@ -8,26 +8,23 @@
 </head>
 <body>
 <nav class="sitenav"><div class="in">
-  <a class="brand" href="../">东北小巴黎</a>
+  <a class="brand" href="index.html">东北小巴黎 · 股权交易所</a>
   <div class="links">
-    <a href="../">社区</a>
-    <a href="../#rules">制度</a>
-    <a href="../market.html">市场</a>
-    <a href="../feedback.html">意见箱</a>
-    <a href="index.html" class="cur">股权交易所</a>
+    <a href="index.html">股权交易所</a>
+    <a href="admin.html">管理后台</a>
   </div>
 </div></nav>
 
 <div class="wrap" style="max-width:520px">
 
   <header class="title">
-    <h1 style="font-size:22px">像素聚落 · 股权交易所</h1>
-    <div class="sub">登录后管理你自己的公司</div>
+    <h1 style="font-size:24px">登录 / 注册</h1>
+    <div class="sub">像素聚落 · 股权交易所 · 登录后管理你自己的公司</div>
     <div class="code" id="hint">未登录</div>
   </header>
 
   <section class="panel">
-    <div style="display:flex;gap:10px;margin-bottom:16px">
+    <div class="auth-tabs" style="display:flex;gap:12px;margin-bottom:16px">
       <button class="btn" id="tabLogin" type="button">登录</button>
       <button class="btn plain" id="tabReg" type="button">注册</button>
     </div>
@@ -52,22 +49,23 @@
 
     <div style="display:flex;gap:10px;align-items:center;margin-top:6px">
       <button class="btn gold" id="btnGo" type="button">登录</button>
-      <a href="../" class="backlink">← 回公示页</a>
+      <a href="index.html" class="backlink">← 回股权交易所</a>
     </div>
 
     <div id="msg" style="margin-top:12px;font-size:13px;color:#b03030"></div>
   </section>
 
-  <footer class="foot">
-    账号只存在你自己的云环境里 · 密码用 scrypt 加盐存储，不存明文
+  <footer class="foot login-footer">
+    账号与数据保存在领地自己的服务器 · 密码用 scrypt 加盐存储，不存明文
   </footer>
 </div>
 
-<script src="config.js"></script>
+<script src="config.js?v=2"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var mode = "login";
+  var qmode = new URLSearchParams(location.search).get("mode");
+  var mode = qmode === "reg" ? "reg" : "login";
 
   function setMode(m) {
     mode = m;
@@ -80,6 +78,7 @@
   }
   $("tabLogin").onclick = function () { setMode("login"); };
   $("tabReg").onclick = function () { setMode("reg"); };
+  setMode(mode);
 
   function show(text, bad) {
     var el = $("msg");

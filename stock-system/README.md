@@ -7,7 +7,7 @@
 - `api.cjs`：由原 `functions/api/index.js` 适配，业务接口与鉴权保留；CloudBase SDK/PostgREST 改为本地存储
 - `local-db.cjs`：本地 JSON 行存储，支持原查询语法（eq/is.null/select/order/limit/upsert）
 - `init-db.mjs`：从全量快照初始化 `data/db.json`
-- `public/`：静态页面，原本的根链接和 CloudBase API 地址已改写为 `/stock/`
+- `public/`：只保留股权交易所的首页、登录/注册、管理后台、样式与像素纹理；原领地介绍/市场/意见箱已移除；Minecraft 像素风、适配手机，API 基地址为 `/stock/api`。旧 `/stock/shares/…` 会 302 到新根路径
 
 ## 本地启动
 需要 Node.js 20+。私有数据库和包含管理口令的环境变量不要进 Git，也不要放进 `public/`。
@@ -25,4 +25,4 @@ $env:PORT='3220'; $env:STOCK_BASE_PATH='/stock'; $env:STOCK_DB_FILE=(Resolve-Pat
 - systemd：`paris-market.service`，User=parismarket，监听 `127.0.0.1:3220`，启用开机自启
 - Nginx A 站：`location = /stock` → `/stock/`；`location ^~ /stock/` → `proxy_pass http://127.0.0.1:3220`
 
-浏览器访问：`https://eyescloud.club/stock/`。原 CloudBase 站点不动；B 站不部署。
+浏览器访问：`https://eyescloud.club/stock/`（登录/注册 `/stock/login.html`，后台 `/stock/admin.html`）。原 CloudBase 站点不动；B 站不部署。

@@ -18,6 +18,8 @@ const server = http.createServer(async function(req, res) {
     if (p === BASE) { res.writeHead(302, { Location: BASE + '/' }); res.end(); return; }
     if (!p.startsWith(BASE + '/')) { res.writeHead(404, { 'Content-Type':'text/plain; charset=utf-8' }); res.end('Not Found'); return; }
     let rel = p.slice(BASE.length);
+    if (rel === '/shares' || rel === '/shares/') { res.writeHead(302, { Location: BASE + '/' }); res.end(); return; }
+    if (rel.startsWith('/shares/')) { res.writeHead(302, { Location: BASE + rel.slice('/shares'.length) }); res.end(); return; }
     if (rel === '/api' || rel.startsWith('/api/')) {
       const chunks = []; let total = 0; for await (const c of req) { total += c.length; if (total > 6 * 1024 * 1024) { res.writeHead(413, {'Content-Type':'application/json; charset=utf-8'}); res.end(JSON.stringify({ok:false,error:'请求体过大'})); return; } chunks.push(c); }
       const event = { httpMethod: req.method, path: rel, headers: req.headers, body: Buffer.concat(chunks).toString('utf8'), isBase64Encoded: false, queryStringParameters: Object.fromEntries(u.searchParams) };
