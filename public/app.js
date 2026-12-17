@@ -38,7 +38,7 @@ let server = { rev: -1, me: null, users: [], items: [] };
 let usersById = new Map();
 let activeTab = 'all';
 let selectedId = null;
-let currentTool = 'select';
+let currentTool = 'pan';
 let roadDraft = null;
 let measureDraft = null, measureResult = null;
 let spaceDown = false;
@@ -2563,7 +2563,7 @@ function expireSession(message) {
   stopPolling();
   document.querySelectorAll('dialog[open]').forEach(function (d) { try { d.close(); } catch (err) {} });
   server = { rev: -1, me: null, users: [], items: [] }; usersById = new Map();
-  selectedId = null; roadDraft = null; areaDraft = null; measureDraft = null; measureResult = null; currentTool = 'select'; panDrag = null; moveDrag = null; zoneResizeDrag = null; spaceDown = false;
+  selectedId = null; roadDraft = null; areaDraft = null; measureDraft = null; measureResult = null; currentTool = 'pan'; panDrag = null; moveDrag = null; zoneResizeDrag = null; spaceDown = false;
   try { sessionStorage.removeItem('mc_guest'); } catch (err) {}
   document.body.classList.remove('is-admin', 'is-guest');
   scheduleOverlay(); updateCursor(null);
@@ -2572,7 +2572,7 @@ function expireSession(message) {
 async function enterApp(st, resetTab) {
   byId('authView').hidden = true; byId('appView').hidden = false;
   if (resetTab) {
-    selectedId = null; roadDraft = null; areaDraft = null; zoneResizeDrag = null; measureDraft = null; measureResult = null; currentTool = 'select';
+    selectedId = null; roadDraft = null; areaDraft = null; zoneResizeDrag = null; measureDraft = null; measureResult = null; currentTool = 'pan';
     activeTab = st.me.role === 'admin' ? 'queue' : 'all';
     clearUndoHistory();
   }
@@ -2618,7 +2618,7 @@ async function doLogout() {
   try { sessionStorage.removeItem('mc_guest'); } catch (err) {}
   stopPolling();
   server = { rev: -1, me: null, users: [], items: [] }; usersById = new Map();
-  selectedId = null; roadDraft = null; areaDraft = null; measureDraft = null; measureResult = null; currentTool = 'select'; panDrag = null; moveDrag = null; zoneResizeDrag = null; spaceDown = false;
+  selectedId = null; roadDraft = null; areaDraft = null; measureDraft = null; measureResult = null; currentTool = 'pan'; panDrag = null; moveDrag = null; zoneResizeDrag = null; spaceDown = false;
   document.body.classList.remove('is-admin', 'is-guest');
   document.querySelectorAll('dialog[open]').forEach(function (d) { try { d.close(); } catch (err) {} });
   byId('loginForm').reset(); byId('loginPassword').value = '';
