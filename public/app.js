@@ -503,7 +503,18 @@ function renderTopLegend() {
   if (isAdmin()) h += '<button type="button" class="top-legend-edit" id="btnLegendEdit" title="编辑图例名称" aria-label="编辑图例名称">✎</button>';
   el.innerHTML = h;
 }
+function renderBaseMapDate() {
+  const el = byId('baseMapDate'); if (!el) return;
+  const bm = server.baseMap || {};
+  if (!bm.uploadedAt) { el.textContent = ''; el.title = ''; el.hidden = true; return; }
+  const d = new Date(bm.uploadedAt);
+  if (isNaN(d.getTime())) { el.textContent = ''; el.title = ''; el.hidden = true; return; }
+  const dateText = new Date(d.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+  el.hidden = false; el.textContent = '底图更新 ' + dateText; el.title = '底图更新日期：' + dateText;
+}
+
 function renderUserChrome() {
+  renderBaseMapDate();
   const u = server.me; if (!u) return;
   const guest = u.role === 'guest';
   renderTopLegend();

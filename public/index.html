@@ -17,6 +17,12 @@
 .t3d-frame{flex:1;width:100%;min-height:0;border:0;display:block;background:#0c1512}
 body.t3d-open{overflow:hidden}
 </style>
+<style id="planning-date-style">
+#stockMarketEntry{grid-column:1 / -1}
+.mapdate-chip{display:inline-flex;align-items:center;white-space:nowrap;padding:0 8px;height:26px;border:1px solid rgba(240,222,183,.16);border-radius:999px;color:rgba(236,229,212,.65);font-size:11px;letter-spacing:.01em;line-height:1}
+.mapdate-chip[hidden]{display:none}
+@media(max-width:1320px){.mapdate-chip{font-size:10px;padding:0 6px}}
+</style>
 </head>
 <body>
 <section class="auth-view" id="authView" aria-label="登录" hidden>
@@ -53,6 +59,7 @@ body.t3d-open{overflow:hidden}
       <div class="auth-alt-row">
         <button class="auth-alt" id="guestEntry" type="button">访客阅览</button>
         <button class="auth-alt" id="questionnaireEntry" type="button" disabled title="新人问卷审核入口暂未开放">新人问卷审核</button>
+        <button class="auth-alt" id="stockMarketEntry" type="button" disabled title="巴黎自由市场股市系统入口暂未开放">巴黎自由市场股市系统</button>
       </div>
     </div>
   </div>
@@ -75,6 +82,7 @@ body.t3d-open{overflow:hidden}
     </div>
     <div class="top-legend" id="topLegend" aria-label="图例类别"></div>
     <div class="top-actions">
+      <span class="mapdate-chip" id="baseMapDate" title="底图更新日期"></span>
       <span class="sync-chip" id="syncChip" title="与服务器同步状态"><i></i><span id="syncText">已同步</span></span>
       <button class="tb-icon" id="btnRefresh" title="立即刷新" aria-label="立即刷新">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.4 6.4"/><path d="M20 4v7h-7"/></svg>
@@ -343,7 +351,7 @@ body.t3d-open{overflow:hidden}
 </dialog>
 
 <script src="vendor/three.min.js?v=1"></script>
-<script src="app.js?v=20261217-3"></script>
+<script src="app.js?v=20261217-4"></script>
 <div class="t3d-overlay" id="territory3dOverlay" hidden aria-hidden="true">
   <div class="t3d-bar"><div><b>领地 3D 模型</b><span>左键拖动旋转 · 滚轮缩放 · 右键拖动平移 · WASD 移动 · Esc 返回规划</span></div><button type="button" class="t3d-back" id="territory3dClose">返回规划</button></div>
   <iframe class="t3d-frame" id="territory3dFrame" title="领地 3D 模型" loading="lazy"></iframe>
