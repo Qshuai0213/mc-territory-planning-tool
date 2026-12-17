@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>后台 · 像素聚落股权交易所</title>
+<link rel="stylesheet" href="style.css?v=2">
+<script src="config.js"></script>
+</head>
+<body>
+<nav class="sitenav"><div class="in">
+  <a class="brand" href="../">东北小巴黎</a>
+  <div class="links">
+    <a href="../">社区</a>
+    <a href="../#rules">制度</a>
+    <a href="../market.html">市场</a>
+    <a href="../feedback.html">意见箱</a>
+    <a href="index.html" class="cur">股权交易所</a>
+  </div>
+</div></nav>
+
+<div class="wrap">
+
+  <header class="title">
+    <h1>后台 · 我的公司</h1>
+    <div class="sub" id="whoami">登录状态检查中…</div>
+    <div class="code" id="crumb">未选择公司</div>
+    <div style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button class="btn sm" id="btnLogout" type="button">退出登录</button>
+      <a href="../" style="color:#ffd04a;font-size:12px">← 回公示页</a>
+      <span style="font-size:12px;color:#c9c9c9;margin-left:8px">站长口令（可选）</span>
+      <input id="admKey" type="password" placeholder="站长专用"
+             style="width:150px;background:#242424;border:2px solid #000;color:#7fe3a1;padding:5px 8px;font-family:Consolas,monospace">
+      <button class="btn sm" id="btnKey" type="button">保存</button>
+      <span id="keyState" style="font-size:11px;color:#9ef0b5"></span>
+    </div>
+  </header>
+
+  <!-- 公司列表 -->
+  <section class="panel">
+    <h2 class="sec">公司列表</h2>
+    <table class="mc">
+      <thead><tr><th>名称</th><th>编号</th><th class="num">股本</th><th class="num">净资产</th><th style="width:180px">操作</th></tr></thead>
+      <tbody id="coTable"></tbody>
+    </table>
+    <div class="row3" style="margin-top:14px">
+      <div class="field">
+        <label>新公司名称</label>
+        <input id="nName" type="text" placeholder="例如：南岸牧场">
+      </div>
+      <div class="field">
+        <label>一句话简介（可留空）</label>
+        <input id="nTag" type="text" placeholder="例如：羊毛 + 牛奶">
+      </div>
+      <div class="field">
+        <label>&nbsp;</label>
+        <button class="btn gold" id="btnNew" type="button">＋ 新建公司</button>
+      </div>
+    </div>
+    <p class="hint">新建后会立刻选中它，并给一套默认股本：执事 6 股 + 4 个空位。之后可以在「编辑公司信息」里改。</p>
+  </section>
+
+  <!-- 当前公司：编辑信息 -->
+  <section class="panel" id="editPanel" style="display:none">
+    <h2 class="sec">编辑公司信息 <span id="editName" style="font-size:12px;color:#6b6b6b"></span></h2>
+    <div class="row2">
+      <div class="field"><label>公司名称</label><input id="eName" type="text"></div>
+      <div class="field"><label>一句话简介</label><input id="eTag" type="text"></div>
+    </div>
+    <div class="row3">
+      <div class="field"><label>公示编号</label><input id="eCode" type="text"></div>
+      <div class="field"><label>净资产（w）</label><input id="eNA" type="number" step="0.1"></div>
+      <div class="field"><label>分红比例（0.7 = 70%）</label><input id="eRate" type="number" step="0.05" min="0" max="1"></div>
+    </div>
+    <div class="row3">
+      <div class="field"><label>当前周</label><input id="eWeek" type="number" min="1"></div>
+      <div class="field"><label>重建股本（股数，留空不改）</label><input id="eShares" type="number" min="1" placeholder="例如 10"></div>
+      <div class="field"><label>&nbsp;</label><button class="btn" id="btnSaveCo" type="button">保存公司信息</button></div>
+    </div>
+    <p class="hint">重建股本会把名册重置为「执事持全部股数、其余空位各 1 股」，慎用；只在股本结构大改时用。</p>
+  </section>
+
+  <!-- 股东名册 -->
+  <section class="panel" id="holderPanel" style="display:none">
+    <h2 class="sec">股东名册（可编辑）</h2>
+    <p class="hint" style="margin:0 0 10px">
+      股数决定权重；<b>分红比例</b>可以给不同的人不同待遇 ——
+      100% = 正常拿，50% = 只拿一半，0% = 不拿分红（但仍持股）。
+    </p>
+    <table class="mc">
+      <thead>
+        <tr><th>姓名</th><th class="num">股数</th><th class="num">分红比例(%)</th><th>备注</th><th style="width:70px">操作</th></tr>
+      </thead>
+      <tbody id="holderEdit"></tbody>
+    </table>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">
+      <button class="btn ghost sm" id="btnAddHolder" type="button">＋ 加一个股东</button>
+      <button class="btn gold" id="btnSaveHolders" type="button">保存名册</button>
+      <span class="hint" id="holderSum"></span>
+    </div>
+  </section>
+
+  <!-- 认购申请 -->
+  <section class="panel" id="appPanel" style="display:none">
+    <h2 class="sec">认购申请</h2>
+    <p class="hint" style="margin:0 0 10px">有人申请入股时出现在这里。<b>通过</b>会自动加进股东名册并合并股数。</p>
+    <div id="appList"></div>
+  </section>
+
+  <!-- 公告 -->
+  <section class="panel" id="annPanel" style="display:none">
+    <h2 class="sec">发布公告</h2>
+    <div class="row2">
+      <div class="field"><label>标题</label><input id="aTitle" type="text" placeholder="例如：第 13 周分红已发放"></div>
+      <div class="field"><label>日期</label><input id="aDate" type="date"></div>
+    </div>
+    <div class="field"><label>正文</label><textarea id="aBody" placeholder="每股 2.42w，请股东在游戏内核对。"></textarea></div>
+    <label class="hint" style="display:flex;gap:8px;align-items:center;margin-bottom:12px">
+      <input id="aPin" type="checkbox" style="width:16px;height:16px"> 置顶这条公告
+    </label>
+    <button class="btn gold" id="btnAnn">发布公告</button>
+  </section>
+
+  <!-- 营收 -->
+  <section class="panel" id="revPanel" style="display:none">
+    <h2 class="sec">发布营收（自动算分红）</h2>
+    <div class="row3">
+      <div class="field"><label>第几周</label><input id="rWeek" type="number" min="1"></div>
+      <div class="field"><label>收入（w）</label><input id="rIncome" type="number" step="0.1" placeholder="42"></div>
+      <div class="field"><label>支出（w）</label><input id="rExpense" type="number" step="0.1" placeholder="8"></div>
+    </div>
+    <div class="field"><label>备注（可留空）</label><input id="rNote" type="text" placeholder="例如：刷铁机维修"></div>
+    <div class="panel dark" style="margin:0 0 12px;padding:10px 14px">
+      <span class="hint" style="color:#cfcfcf">预览：</span>
+      <span id="preview" style="font-family:Consolas,monospace;color:#9ef0b5">—</span>
+    </div>
+    <button class="btn gold" id="btnRev">发布本期营收</button>
+  </section>
+
+  <!-- 已发布 -->
+  <section class="panel" id="listPanel" style="display:none">
+    <h2 class="sec">已发布的公告</h2>
+    <table class="mc">
+      <thead><tr><th>日期</th><th>标题</th><th style="width:80px">操作</th></tr></thead>
+      <tbody id="annTable"></tbody>
+    </table>
+    <div style="height:20px"></div>
+    <h2 class="sec">已发布的营收</h2>
+    <table class="mc">
+      <thead><tr><th>周</th><th class="num">收入</th><th class="num">支出</th><th class="num">净利</th><th class="num">每股</th><th>发放</th><th style="width:80px">操作</th></tr></thead>
+      <tbody id="revTable"></tbody>
+    </table>
+  </section>
+
+  <section class="panel" id="shopPanel">
+    <h2 class="sec">我的店铺</h2>
+    <p class="hint" style="margin:0 0 12px">每个账号可以开<b>一家店</b>：上传照片、写店名 / 店主 / 简介，保存后出现在<b>市场页</b>。管理员可以编辑所有店铺。图片自动压缩到 1000px 内。</p>
+
+    <div class="row2">
+      <div class="field"><label>店名</label><input id="shName" type="text" placeholder="例如：老王杂货"></div>
+      <div class="field"><label>店主</label><input id="shOwner" type="text" placeholder="例如：老王"></div>
+    </div>
+    <div class="field"><label>详细介绍</label><textarea id="shDesc" placeholder="卖什么、在哪、什么时候开门"></textarea></div>
+    <div class="field">
+      <label>照片（jpg / png，建议横图）</label>
+      <input id="shImg" type="file" accept="image/*">
+      <div id="shPreview" style="margin-top:10px"></div>
+    </div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <button class="btn gold" id="btnShopSave" type="button">保存店铺</button>
+      <button class="btn plain" id="btnShopNew" type="button">清空（新建）</button>
+      <span class="hint" id="shopState"></span>
+    </div>
+
+    <div id="shopList" style="margin-top:18px"></div>
+  </section>
+
+  <section class="panel" id="sitePanel">
+    <h2 class="sec">领地主页内容</h2>
+    <p class="hint" style="margin:0 0 12px">改完点保存，领地主页刷新即生效。列表类内容<b>一行一条</b>，字段之间用 <b>|</b> 分隔。</p>
+
+    <div class="row2">
+      <div class="field"><label>标题</label><input id="sTitle" type="text"></div>
+      <div class="field"><label>英文副标题</label><input id="sSub" type="text"></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>顶部小字</label><input id="sKicker" type="text"></div>
+      <div class="field"><label>公示编号</label><input id="sCode" type="text"></div>
+    </div>
+    <div class="field"><label>引言 · 诗（一行一句）</label><textarea id="fwPoemIn" placeholder="飞鸿过银山，腊雪漫云泥"></textarea></div>
+    <div class="field"><label>引言 · 欢迎语</label><input id="fwWelcomeIn" type="text"></div>
+    <div class="field"><label>引言 · 正文（可含 &lt;em&gt;）</label><textarea id="fwBodyIn"></textarea></div>
+    <div class="field"><label>引言 · 署名</label><input id="fwSignIn" type="text"></div>
+    <div class="field"><label>数据条（值|单位|英文标签）</label><textarea id="sStats" placeholder="12|人|RESIDENTS"></textarea></div>
+    <div class="field"><label>介绍大句（可含 &lt;em&gt; 标签）</label><textarea id="sIntroQuote"></textarea></div>
+    <div class="field"><label>介绍三条要点（一行一条）</label><textarea id="sIntroRules"></textarea></div>
+    <div class="field"><label>介绍右侧事实（标题|描述）</label><textarea id="sIntroFacts"></textarea></div>
+    <div class="field"><label>地标（名称|描述）</label><textarea id="sLandmarks"></textarea></div>
+    <div class="field"><label>制度大句</label><textarea id="sRuleQuote"></textarea></div>
+    <div class="field"><label>制度条款（一行一条）</label><textarea id="sRuleItems"></textarea></div>
+    <div class="field"><label>动态（日期|内容）</label><textarea id="sNews" placeholder="2026.11.23|第 12 周分红已发放"></textarea></div>
+
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <button class="btn gold" id="btnSite" type="button">保存主页内容</button>
+      <span class="hint" id="siteState"></span>
+    </div>
+  </section>
+
+  <section class="panel" id="fbPanel" style="display:none">
+    <h2 class="sec">意见箱 <span id="fbUnread" class="tag idle" style="vertical-align:middle">0</span></h2>
+    <p class="hint" style="margin:0 0 10px">匿名投递，不记录身份和 IP。只有管理员能看到。</p>
+    <div id="fbList"></div>
+  </section>
+
+  <section class="panel" id="auditPanel" style="display:none">
+    <h2 class="sec">操作日志</h2>
+    <p class="hint" style="margin:0 0 10px">谁在什么时候改了什么，最近 80 条。</p>
+    <div id="auditList"></div>
+  </section>
+
+  <section class="panel" id="backupPanel" style="display:none">
+    <h2 class="sec">数据备份</h2>
+    <p class="hint" style="margin:0 0 10px">把当前全部数据（公司 / 股东 / 营收 / 主页 / 店铺）存成一份快照，云端保留最近 <b>10 份</b>。</p>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button class="btn gold" id="btnBackup" type="button">立即备份</button>
+      <span class="hint" id="backupState"></span>
+    </div>
+    <div id="backupList" style="margin-top:12px"></div>
+  </section>
+
+  <section class="panel" id="accountPanel">
+    <h2 class="sec">账号与数据</h2>
+    <div class="row3">
+      <div class="field"><label>原密码</label><input id="pwOld" type="password" autocomplete="current-password"></div>
+      <div class="field"><label>新密码（≥6 位）</label><input id="pwNew" type="password" autocomplete="new-password"></div>
+      <div class="field"><label>再输一次</label><input id="pwNew2" type="password" autocomplete="new-password"></div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px">
+      <button class="btn" id="btnPw" type="button">修改密码</button>
+      <span class="hint" id="pwState"></span>
+    </div>
+
+    <div id="adminResetWrap" style="display:none;border-top:2px dashed #9a9a9a;padding-top:12px;margin-bottom:14px">
+      <div class="row3">
+        <div class="field"><label>管理员：重置他人密码 · 用户名</label><input id="rsUser" type="text"></div>
+        <div class="field"><label>新密码（≥6 位）</label><input id="rsPass" type="password"></div>
+        <div class="field"><label>&nbsp;</label><button class="btn ghost" id="btnReset" type="button">重置该用户密码</button></div>
+      </div>
+    </div>
+
+    <div style="border-top:2px dashed #9a9a9a;padding-top:12px">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <button class="btn gold" id="btnExport" type="button">⬇ 导出全部数据（备份）</button>
+        <span class="hint">下载一个 JSON，包含所有公司、营收、公告。建议每月存一份。</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="invitePanel">
+    <h2 class="sec">邀请码</h2>
+    <p class="hint" style="margin:0 0 10px">
+      别人注册时必须填邀请码。<b>一个码只能用一次</b>；每个账号最多同时持有 3 个未使用的码。
+    </p>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+      <button class="btn gold" id="btnInvite" type="button">＋ 生成一个邀请码</button>
+      <span class="hint" id="inviteQuota"></span>
+    </div>
+    <div id="inviteList"></div>
+  </section>
+
+  <footer class="foot"><a href="../">← 回到前台</a></footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* 管理口令：所有写请求自动带上 x-admin-key */
+(function () {
+  var KEYNAME = "px_admin_key";
+  var origFetch = window.fetch.bind(window);
+  window.fetch = function (url, opts) {
+    opts = opts || {};
+    var m = (opts.method || "GET").toUpperCase();
+    if (String(url).indexOf("/api/") === 0 && m !== "GET") {
+      opts.headers = Object.assign({}, opts.headers || {}, { "x-admin-key": localStorage.getItem(KEYNAME) || "" });
+    }
+    return origFetch(url, opts);
+  };
+  document.addEventListener("DOMContentLoaded", function () {
+    var inp = document.getElementById("admKey");
+    var st = document.getElementById("keyState");
+    var saved = localStorage.getItem(KEYNAME) || "";
+    inp.value = saved;
+    st.textContent = saved ? "已保存" : "未设置（写操作会被拒绝）";
+    document.getElementById("btnKey").addEventListener("click", function () {
+      localStorage.setItem(KEYNAME, inp.value.trim());
+      st.textContent = inp.value.trim() ? "已保存" : "未设置";
+    });
+  });
+})();
+</script>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var STATE = null, CUR = null;
+
+  function toast(msg, bad){
+    var t=$("toast"); t.textContent=msg; t.style.color = bad? "#ff9b9b" : "#ffe08a";
+    t.classList.add("show"); setTimeout(function(){ t.classList.remove("show"); }, 1900);
+  }
+  function fmt(n){ return (Math.round(n*100)/100).toFixed(2).replace(/\.00$/,""); }
+  function totalShares(c){ return (c.shareholders||[]).reduce(function(s,h){return s+(Number(h.shares)||0);},0); }
+
+  function load(keepId){
+    return fetch("/api/state",{cache:"no-store"}).then(function(r){return r.json();}).then(function(D){
+      STATE=D;
+      // 只保留我能管的公司
+      var mine = (D.companies||[]).filter(function(c){ return c.canEdit; });
+      if(keepId) CUR = mine.find(function(c){return c.id===keepId;}) || CUR;
+      if(!CUR || !mine.some(function(c){return c.id===CUR.id;})){
+        CUR = mine[0] || null;
+      }
+      renderCoTable(); renderSelected();
+    });
+  }
+
+  function renderCoTable(){
+    var tb=$("coTable"); tb.innerHTML="";
+    var mine=(STATE.companies||[]).filter(function(c){return c.canEdit;});
+    if(!mine.length){
+      tb.innerHTML="<tr><td colspan='5' style='color:#6b6b6b'>你还没有公司 —— 在下面「新建公司」里建一个。</td></tr>";
+    }
+    mine.forEach(function(c){
+      var tr=document.createElement("tr");
+      var on = CUR && CUR.id===c.id;
+      if(on) tr.style.background="#a8d8b0";
+      tr.innerHTML="<td>"+c.name+"</td><td style='font-family:Consolas,monospace'>"+(c.code||"")+
+        "</td><td class='num'>"+totalShares(c)+"</td><td class='num'>"+fmt(c.netAsset||0)+"</td>"+
+        "<td><button class='btn sm' data-sel='"+c.id+"'>选中</button> "+
+        "<button class='btn red sm' data-del='"+c.id+"'>删除</button></td>";
+      tb.appendChild(tr);
+    });
+    Array.prototype.forEach.call(tb.querySelectorAll("[data-sel]"),function(b){
+      b.addEventListener("click",function(){ CUR=(STATE.companies||[]).find(function(c){return c.id===b.getAttribute("data-sel");}); renderCoTable(); renderSelected(); });
+    });
+    Array.prototype.forEach.call(tb.querySelectorAll("[data-del]"),function(b){
+      b.addEventListener("click",function(){
+        var id=b.getAttribute("data-del");
+        var co=(STATE.companies||[]).find(function(c){return c.id===id;});
+        if(!confirm("删除「"+(co?co.name:id)+"」？公告和营收都会一起删掉。")) return;
+        fetch("/api/company/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:id})})
+          .then(function(r){return r.json();}).then(function(res){
+            if(!res.ok) throw new Error(res.error||"失败");
+            toast("已删除"); CUR=null; load();
+          }).catch(function(e){ toast("删除失败："+e.message,true); });
+      });
+    });
+  }
+
+  function renderSelected(){
+    var show = !!CUR;
+    ["editPanel","holderPanel","appPanel","annPanel","revPanel","listPanel"].forEach(function(id){ $(id).style.display = show? "" : "none"; });
+    if(!show){ $("crumb").textContent="未选择公司"; return; }
+
+    $("crumb").textContent = "当前：" + CUR.name;
+    $("editName").textContent = "（" + CUR.name + "）";
+    $("eName").value=CUR.name||""; $("eTag").value=CUR.tagline||"";
+    $("eCode").value=CUR.code||""; $("eNA").value=CUR.netAsset||0;
+    $("eRate").value=(CUR.payoutRatio!==undefined?CUR.payoutRatio:0.7);
+    $("eWeek").value=CUR.currentWeek||1;
+    $("eShares").value="";
+    $("aDate").value=new Date().toISOString().slice(0,10);
+    $("rWeek").value=(CUR.currentWeek||0)+1;
+    preview(); renderAnn(); renderRev(); renderHoldersEdit(); renderApps();
+  }
+
+  /* ---------- 股东名册编辑 ---------- */
+  function holderRows(){ return ($("holderEdit").querySelectorAll("tr")); }
+
+  function renderHoldersEdit(){
+    var tb=$("holderEdit"); tb.innerHTML="";
+    var list=(CUR.shareholders||[]);
+    if(!list.length){ list=[{name:"",shares:1,ratio:1}]; }
+    list.forEach(function(h){
+      var tr=document.createElement("tr");
+      var ratio = h.ratio===undefined ? 1 : h.ratio;
+      tr.innerHTML =
+        "<td><input data-k='name' value='"+(h.name||"").replace(/'/g,"&#39;")+"' placeholder='留空 = 空位'></td>"+
+        "<td class='num'><input data-k='shares' type='number' min='0' step='1' value='"+(h.shares||0)+"' style='width:80px'></td>"+
+        "<td class='num'><input data-k='ratio' type='number' min='0' max='500' step='5' value='"+(Math.round(ratio*100))+"' style='width:80px'> %</td>"+
+        "<td><input data-k='note' value='"+(h.note||"").replace(/'/g,"&#39;")+"' placeholder='可选'></td>"+
+        "<td><button class='btn red sm' data-del='1' type='button'>删</button></td>";
+      tb.appendChild(tr);
+    });
+    Array.prototype.forEach.call(tb.querySelectorAll("[data-del]"),function(b){
+      b.addEventListener("click",function(){ b.closest("tr").remove(); updateHolderSum(); });
+    });
+    Array.prototype.forEach.call(tb.querySelectorAll("input"),function(inp){ inp.addEventListener("input", updateHolderSum); });
+    updateHolderSum();
+  }
+
+  function readHolders(){
+    var out=[];
+    Array.prototype.forEach.call(holderRows(), function(tr){
+      var g=function(k){ var n=tr.querySelector("[data-k='"+k+"']"); return n?n.value:""; };
+      var name=String(g("name")||"").trim();
+      var shares=Math.max(0, Number(g("shares"))||0);
+      var ratioPct=Number(g("ratio"));
+      if(isNaN(ratioPct)) ratioPct=100;
+      var ratio=Math.max(0, Math.min(5, ratioPct/100));
+      if(!name && !shares) return;
+      out.push({ name:name, shares:shares, ratio:+ratio.toFixed(2), note:String(g("note")||"").trim() });
+    });
+    return out;
+  }
+
+  function updateHolderSum(){
+    var hs=readHolders();
+    var shares=hs.reduce(function(s,h){return s+h.shares;},0);
+    var weight=hs.reduce(function(s,h){return s+h.shares*h.ratio;},0);
+    var el=$("holderSum");
+    if(el) el.textContent = "合计 " + shares + " 股 · 加权权重 " + (Math.round(weight*100)/100) +
+      (shares? (" · 基准每股 " + (CUR? "（发营收时自动算）" : "")) : "");
+  }
+
+  var bh=document.getElementById("btnAddHolder");
+  if(bh) bh.addEventListener("click", function(){
+    var tb=$("holderEdit");
+    var tr=document.createElement("tr");
+    tr.innerHTML =
+      "<td><input data-k='name' value='' placeholder='股东名'></td>"+
+      "<td class='num'><input data-k='shares' type='number' min='0' value='1' style='width:80px'></td>"+
+      "<td class='num'><input data-k='ratio' type='number' min='0' max='500' step='5' value='100' style='width:80px'> %</td>"+
+      "<td><input data-k='note' value='' placeholder='可选'></td>"+
+      "<td><button class='btn red sm' data-del='1' type='button'>删</button></td>";
+    tb.appendChild(tr);
+    tr.querySelector("[data-del]").addEventListener("click",function(){ tr.remove(); updateHolderSum(); });
+    Array.prototype.forEach.call(tr.querySelectorAll("input"),function(i){ i.addEventListener("input", updateHolderSum); });
+    updateHolderSum();
+  });
+
+  var bsh=document.getElementById("btnSaveHolders");
+  if(bsh) bsh.addEventListener("click", function(){
+    if(!CUR) return;
+    var hs=readHolders();
+    if(!hs.length){ toast("名册不能为空", true); return; }
+    bsh.disabled=true;
+    fetch("/api/company/update",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({ id: CUR.id, shareholders: hs })})
+      .then(function(r){return r.json();}).then(function(j){
+        if(!j.ok) throw new Error(j.error||"失败");
+        toast("名册已保存");
+        load(CUR.id);
+      }).catch(function(e){ toast("保存失败："+e.message, true); })
+      .then(function(){ bsh.disabled=false; });
+  });
+
+  function renderAnn(){
+    var tb=$("annTable"); tb.innerHTML="";
+    (CUR.announcements||[]).forEach(function(a){
+      var tr=document.createElement("tr");
+      tr.innerHTML="<td style='font-family:Consolas,monospace'>"+a.date+"</td><td>"+
+        (a.pinned?"<span class='pin'>置顶</span> ":"")+a.title+"</td>"+
+        "<td><button class='btn red sm' data-del='"+a.id+"'>删除</button></td>";
+      tb.appendChild(tr);
+    });
+    Array.prototype.forEach.call(tb.querySelectorAll("[data-del]"),function(b){
+      b.addEventListener("click",function(){
+        fetch("/api/announce/delete",{method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({companyId:CUR.id, id:b.getAttribute("data-del")})})
+          .then(function(r){return r.json();}).then(function(res){
+            if(!res.ok) throw new Error(res.error||"失败");
+            toast("已删除"); load(CUR.id);
+          }).catch(function(e){ toast("删除失败："+e.message,true); });
+      });
+    });
+  }
+
+  function renderRev(){
+    var tb=$("revTable"); tb.innerHTML="";
+    (CUR.revenues||[]).slice().reverse().forEach(function(r){
+      var tr=document.createElement("tr");
+      var acks=(r.acks||[]).length;
+      var st = r.paid
+        ? "<span class='tag ok'>已发放</span><br><span class='hint'>"+acks+" 人确认</span>"
+        : "<span class='tag idle'>待发放</span>";
+      tr.innerHTML="<td>第 "+r.week+" 周</td><td class='num'>"+fmt(r.income)+"</td><td class='num'>"+
+        fmt(r.expense)+"</td><td class='num'>"+fmt(r.net)+"</td><td class='num em'>"+fmt(r.perShare)+
+        "</td><td>"+st+"<br><button class='btn sm' data-pay='"+r.week+"' data-paid='"+(r.paid?1:0)+"'>"+
+        (r.paid?"撤销":"标记已发")+"</button></td>"+
+        "<td><button class='btn red sm' data-delr='"+r.week+"'>删除</button></td>";
+      tb.appendChild(tr);
+    });
+    Array.prototype.forEach.call(tb.querySelectorAll("[data-pay]"),function(b){
+      b.addEventListener("click",function(){
+        var paid = b.getAttribute("data-paid") !== "1";
+        b.disabled=true;
+        fetch("/api/revenue/pay",{method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({companyId:CUR.id, week:Number(b.getAttribute("data-pay")), paid:paid})})
+          .then(function(r){return r.json();}).then(function(res){
+            if(!res.ok) throw new Error(res.error||"失败");
+            toast(paid?"已标记发放":"已撤销"); load(CUR.id);
+          }).catch(function(e){ toast("操作失败："+e.message,true); b.disabled=false; });
+      });
+    });
+    Array.prototype.forEach.call(tb.querySelectorAll("[data-delr]"),function(b){
+      b.addEventListener("click",function(){
+        fetch("/api/revenue/delete",{method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({companyId:CUR.id, week:b.getAttribute("data-delr")})})
+          .then(function(r){return r.json();}).then(function(res){
+            if(!res.ok) throw new Error(res.error||"失败");
+            toast("已删除"); load(CUR.id);
+          }).catch(function(e){ toast("删除失败："+e.message,true); });
+      });
+    });
+  }
+
+  function renderApps(){
+    var box=$("appList");
+    if(!box) return;
+    var apps=(CUR.applications||[]).slice();
+    var pend=apps.filter(function(a){return a.status==="pending";});
+    var done=apps.filter(function(a){return a.status!=="pending";}).slice(0,5);
+    if(!apps.length){ box.innerHTML="<div class='hint'>还没有人申请入股。</div>"; return; }
+    var row=function(a, active){
+      var tag = a.status==="approved"?"<span class='tag ok'>已通过</span>"
+              : a.status==="rejected"?"<span class='tag bad'>已拒绝</span>"
+              : "<span class='tag idle'>待处理</span>";
+      return "<div style='display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid #b0b0b0'>"+
+        "<div style='flex:1'><b>"+a.name+"</b> 申请 <b>"+a.shares+"</b> 股 "+tag+
+        (a.note?"<div class='hint'>"+a.note+"</div>":"")+
+        "<div class='hint'>"+new Date(a.at).toLocaleString("zh-CN")+"</div></div>"+
+        (active?"<button class='btn sm' data-ok='"+a.id+"'>通过</button>"+
+                "<button class='btn red sm' data-no='"+a.id+"'>拒绝</button>":"")+
+        "</div>";
+    };
+    box.innerHTML = (pend.length?pend.map(function(a){return row(a,true);}).join("<div class='hint' style='margin-top:6px'>已处理</div>")
+                    :"<div class='hint'>没有待处理的申请。</div>")
+                    + done.map(function(a){return row(a,false);}).join("");
+    var act=function(id, url){
+      fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({companyId:CUR.id, appId:id})})
+        .then(function(r){return r.json();}).then(function(j){
+          if(!j.ok) throw new Error(j.error||"失败");
+          toast("已处理"); load(CUR.id);
+        }).catch(function(e){ toast("失败："+e.message,true); });
+    };
+    Array.prototype.forEach.call(box.querySelectorAll("[data-ok]"),function(b){
+      b.addEventListener("click",function(){ act(b.getAttribute("data-ok"),"/api/subscribe/confirm"); });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll("[data-no]"),function(b){
+      b.addEventListener("click",function(){ act(b.getAttribute("data-no"),"/api/subscribe/reject"); });
+    });
+  }
+
+  function preview(){
+    if(!CUR) return;
+    var inc=Number($("rIncome").value)||0, exp=Number($("rExpense").value)||0;
+    var rate=Number($("eRate").value)||(CUR.payoutRatio||0.7);
+    var net=inc-exp, dist=net*rate, per=dist/(totalShares(CUR)||1);
+    $("preview").textContent="净利 "+fmt(net)+"w · 可分配 "+fmt(dist)+"w · 每股 "+fmt(per)+"w";
+  }
+  ["rIncome","rExpense"].forEach(function(id){ $(id).addEventListener("input",preview); });
+
+  ["nName","nTag"].forEach(function(id){
+    $(id).addEventListener("keydown",function(ev){ if(ev.key==="Enter"){ ev.preventDefault(); $("btnNew").click(); } });
+  });
+
+  $("btnNew").addEventListener("click",function(){
+    var name=($("nName").value||"").trim();
+    if(!name){ toast("请先填公司名称",true); $("nName").focus(); return; }
+    var payload={name:name, tagline:($("nTag").value||"").trim(),
+      code:"PX-"+Math.random().toString(36).slice(2,6).toUpperCase(),
+      netAsset:0, payoutRatio:0.7, currentWeek:1};
+    fetch("/api/company",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)})
+      .then(function(r){return r.json();}).then(function(res){
+        if(!res.ok) throw new Error(res.error||"失败");
+        $("nName").value=""; $("nTag").value="";
+        toast("已创建："+res.company.name);
+        load(res.company.id);
+      }).catch(function(e){ toast("创建失败："+e.message,true); });
+  });
+
+  $("btnSaveCo").addEventListener("click",function(){
+    if(!CUR) return;
+    var payload={id:CUR.id, name:$("eName").value, tagline:$("eTag").value, code:$("eCode").value,
+      netAsset:$("eNA").value, payoutRatio:$("eRate").value, currentWeek:$("eWeek").value};
+    var rb=Number($("eShares").value)||0;
+    if(rb>0) payload.rebuildShares=rb;
+    fetch("/api/company/update",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)})
+      .then(function(r){return r.json();}).then(function(res){
+        if(!res.ok) throw new Error(res.error||"失败");
+        toast("已保存"); load(CUR.id);
+      }).catch(function(e){ toast("保存失败："+e.message,true); });
+  });
+
+  $("btnAnn").addEventListener("click",function(){
+    if(!CUR) return;
+    var t=$("aTitle").value.trim();
+    if(!t){ toast("标题不能为空",true); return; }
+    fetch("/api/announce",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({companyId:CUR.id, title:t, body:$("aBody").value, date:$("aDate").value, pinned:$("aPin").checked})})
+      .then(function(r){return r.json();}).then(function(res){
+        if(!res.ok) throw new Error(res.error||"失败");
+        $("aTitle").value=""; $("aBody").value=""; $("aPin").checked=false;
+        toast("公告已发布"); load(CUR.id);
+      }).catch(function(e){ toast("发布失败："+e.message,true); });
+  });
+
+  $("btnRev").addEventListener("click",function(){
+    if(!CUR) return;
+    var wk=Number($("rWeek").value)||0;
+    if(!wk){ toast("先填周数",true); return; }
+    fetch("/api/revenue",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({companyId:CUR.id, week:wk, income:$("rIncome").value, expense:$("rExpense").value, note:$("rNote").value})})
+      .then(function(r){return r.json();}).then(function(res){
+        if(!res.ok) throw new Error(res.error||"失败");
+        toast("第 "+wk+" 周已发布");
+        $("rIncome").value=""; $("rExpense").value=""; $("rNote").value="";
+        load(CUR.id);
+      }).catch(function(e){ toast("发布失败："+e.message,true); });
+  });
+
+  /* ---------- 账号：改密码 / 管理员重置 / 导出 ---------- */
+  function initAccount(){
+    var bp=$("btnPw");
+    if(bp) bp.addEventListener("click", function(){
+      var o=$("pwOld").value, n=$("pwNew").value, n2=$("pwNew2").value;
+      if(!o||!n){ $("pwState").textContent="请填原密码和新密码"; return; }
+      if(n!==n2){ $("pwState").textContent="两次新密码不一致"; return; }
+      if(n.length<6){ $("pwState").textContent="新密码至少 6 位"; return; }
+      bp.disabled=true;
+      fetch("/api/auth/password",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({oldPassword:o,newPassword:n})})
+        .then(function(r){return r.json();}).then(function(j){
+          if(!j.ok) throw new Error(j.error||"失败");
+          $("pwState").textContent="已修改，下次登录用新密码";
+          $("pwOld").value=""; $("pwNew").value=""; $("pwNew2").value="";
+        }).catch(function(e){ $("pwState").textContent="修改失败："+e.message; })
+        .then(function(){ bp.disabled=false; });
+    });
+
+    var br=$("btnReset");
+    if(br) br.addEventListener("click", function(){
+      var u=$("rsUser").value.trim(), p=$("rsPass").value;
+      if(!u||!p){ toast("填用户名和新密码",true); return; }
+      fetch("/api/admin/reset-password",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({username:u,newPassword:p})})
+        .then(function(r){return r.json();}).then(function(j){
+          if(!j.ok) throw new Error(j.error||"失败");
+          toast("已重置 "+j.username+" 的密码"); $("rsUser").value=""; $("rsPass").value="";
+        }).catch(function(e){ toast("重置失败："+e.message,true); });
+    });
+
+    var be=$("btnExport");
+    if(be) be.addEventListener("click", function(){
+      fetch("/api/export").then(function(r){
+        if(!r.ok) throw new Error("需要登录");
+        return r.blob();
+      }).then(function(blob){
+        var a=document.createElement("a");
+        a.href=URL.createObjectURL(blob);
+        a.download="pixelland-backup-"+new Date().toISOString().slice(0,10)+".json";
+        document.body.appendChild(a); a.click();
+        setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+        toast("已导出");
+      }).catch(function(e){ toast("导出失败："+e.message,true); });
+    });
+  }
+
+  /* ---------- 市场店铺（每个账号一家） ---------- */
+  var SHOP_IMG = "";
+  var SHOP_EDIT = "";
+  var SHOP_LIST = [];
+
+  function shopImgUrl(s){
+    return "/stock/api/shops/img?id=" + encodeURIComponent(s.id) + "&t=" + encodeURIComponent(s.updatedAt || "");
+  }
+  function myShop(){
+    var me = window.PX_ME || {};
+    for (var i = 0; i < SHOP_LIST.length; i++) {
+      if (SHOP_LIST[i].ownerId && SHOP_LIST[i].ownerId === me.id) return SHOP_LIST[i];
+    }
+    return null;
+  }
+
+  function loadShops(){
+    var box = document.getElementById("shopList");
+    if(!box) return;
+    fetch("/api/shops?light=1", {cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
+      SHOP_LIST = (j && j.shops) || [];
+      var me = window.PX_ME || {};
+      var admin = !!(me && me.isAdmin);
+      var mine = myShop();
+
+      if(mine && !SHOP_EDIT) editShop(mine, true);
+
+      var head = mine
+        ? "<div class='hint' style='margin-bottom:6px'>我的店铺：<b>" + mine.name + "</b>（改完点「保存店铺」）</div>"
+        : "<div class='hint' style='margin-bottom:6px'>你还没有店铺，填好下面保存就是你的店。</div>";
+
+      var rows = SHOP_LIST.map(function(s, i){
+        var isMine = s.ownerId && s.ownerId === me.id;
+        var thumb = s.hasImg
+          ? "<img src='" + shopImgUrl(s) + "' style='width:72px;height:54px;object-fit:cover;border:2px solid #6b6b6b'>"
+          : "<div style='width:72px;height:54px;background:#b3b3b3;border:2px solid #6b6b6b'></div>";
+        var ops = (isMine || admin)
+          ? "<button class='btn sm' data-ed='" + i + "'>编辑</button>" +
+            "<button class='btn red sm' data-rm='" + i + "'>删除</button>"
+          : "<span class='hint'>只读</span>";
+        return "<div style='display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid #b0b0b0'>" +
+          thumb + "<div style='flex:1'><b>" + s.name + "</b> <span class='hint'>· " + (s.owner || "") + "</span>" +
+          (isMine ? " <span class='tag ok'>我的</span>" : "") +
+          "<div class='hint' style='margin-top:2px'>" + String(s.desc || "").slice(0, 40) + "</div></div>" + ops + "</div>";
+      }).join("");
+
+      box.innerHTML = head + (rows || "<div class='hint'>还没有任何店铺。</div>");
+      Array.prototype.forEach.call(box.querySelectorAll("[data-ed]"), function(b){
+        b.addEventListener("click", function(){ editShop(SHOP_LIST[+b.getAttribute("data-ed")]); });
+      });
+      Array.prototype.forEach.call(box.querySelectorAll("[data-rm]"), function(b){
+        b.addEventListener("click", function(){
+          var s = SHOP_LIST[+b.getAttribute("data-rm")];
+          if(!confirm("删除店铺「" + s.name + "」？")) return;
+          fetch("/api/shops/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:s.id})})
+            .then(function(r){return r.json();}).then(function(res){
+              if(!res.ok) throw new Error(res.error||"失败");
+              toast("已删除"); resetShop(); loadShops();
+            }).catch(function(e){ toast("删除失败：" + e.message, true); });
+        });
+      });
+    }).catch(function(){ box.innerHTML = "<div class='hint'>读取失败</div>"; });
+  }
+
+  function editShop(s){
+    SHOP_EDIT = s.id;
+    document.getElementById("shName").value = s.name || "";
+    document.getElementById("shOwner").value = s.owner || "";
+    document.getElementById("shDesc").value = s.desc || "";
+    SHOP_IMG = "";
+    document.getElementById("shPreview").innerHTML = s.hasImg
+      ? "<img src='" + shopImgUrl(s) + "' style='max-width:180px;border:2px solid #6b6b6b'>"
+      : "";
+    document.getElementById("shopState").textContent = "正在编辑：" + s.name;
+  }
+
+  function resetShop(){
+    SHOP_EDIT = ""; SHOP_IMG = "";
+    document.getElementById("shName").value = "";
+    document.getElementById("shOwner").value = (window.PX_ME && window.PX_ME.username) || "";
+    document.getElementById("shDesc").value = "";
+    document.getElementById("shImg").value = "";
+    document.getElementById("shPreview").innerHTML = "";
+    document.getElementById("shopState").textContent = "";
+  }
+
+  var shFile = document.getElementById("shImg");
+  if(shFile) shFile.addEventListener("change", function(){
+    var f = shFile.files && shFile.files[0];
+    if(!f) return;
+    var img = new Image();
+    var reader = new FileReader();
+    reader.onload = function(e){
+      img.onload = function(){
+        var max = 1000;
+        var w = img.width, h = img.height;
+        if(w > max || h > max){
+          var k = Math.min(max / w, max / h);
+          w = Math.round(w * k); h = Math.round(h * k);
+        }
+        var cv = document.createElement("canvas");
+        cv.width = w; cv.height = h;
+        cv.getContext("2d").drawImage(img, 0, 0, w, h);
+        SHOP_IMG = cv.toDataURL("image/jpeg", 0.72);
+        document.getElementById("shPreview").innerHTML = "<img src='" + SHOP_IMG + "' style='max-width:180px;border:2px solid #6b6b6b'>";
+        document.getElementById("shopState").textContent = "图片已就绪（约 " + Math.round(SHOP_IMG.length/1024) + " KB）";
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(f);
+  });
+
+  var bShopSave = document.getElementById("btnShopSave");
+  if(bShopSave) bShopSave.addEventListener("click", function(){
+    var name = document.getElementById("shName").value.trim();
+    if(!name){ toast("店名不能为空", true); return; }
+    bShopSave.disabled = true;
+    fetch("/api/shops/save",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({ id: SHOP_EDIT || undefined, name: name,
+        owner: document.getElementById("shOwner").value.trim(),
+        desc: document.getElementById("shDesc").value.trim(),
+        img: SHOP_IMG })})
+      .then(function(r){return r.json();}).then(function(j){
+        if(!j.ok) throw new Error(j.error||"失败");
+        toast("已保存"); SHOP_EDIT = j.shop.id; loadShops();
+      }).catch(function(e){ toast("保存失败：" + e.message, true); })
+      .then(function(){ bShopSave.disabled = false; });
+  });
+
+  var bShopNew = document.getElementById("btnShopNew");
+  if(bShopNew) bShopNew.addEventListener("click", resetShop);
+
+  /* ---------- 意见箱 ---------- */
+  function loadFeedback(){
+    var box = document.getElementById("fbList");
+    if(!box) return;
+    fetch("/api/feedback", {cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
+      if(!j.ok){ box.innerHTML = "<div class='hint'>读取失败</div>"; return; }
+      var badge = document.getElementById("fbUnread");
+      if(badge){ badge.textContent = j.unread + " 条未读"; badge.className = j.unread ? "tag bad" : "tag idle"; }
+      if(!j.list.length){ box.innerHTML = "<div class='hint'>还没有人投递。</div>"; return; }
+      box.innerHTML = j.list.map(function(f){
+        return "<div style='padding:12px 0;border-top:1px solid #b0b0b0'>" +
+          "<div style='display:flex;gap:10px;align-items:center;flex-wrap:wrap'>" +
+            "<span class='tag " + (f.read ? "idle" : "bad") + "'>" + (f.read ? "已读" : "未读") + "</span>" +
+            "<span class='tag ok'>" + (f.category || "其他") + "</span>" +
+            "<span class='hint' style='font-family:Consolas,monospace'>" + new Date(f.at).toLocaleString("zh-CN") + "</span>" +
+            "<span class='hint' style='font-family:Consolas,monospace'>" + String(f.id).toUpperCase() + "</span>" +
+            "<span style='flex:1'></span>" +
+            "<button class='btn sm' data-read='" + f.id + "' data-cur='" + (f.read ? 1 : 0) + "'>" + (f.read ? "标为未读" : "标为已读") + "</button>" +
+            "<button class='btn red sm' data-fdel='" + f.id + "'>删除</button>" +
+          "</div>" +
+          "<div style='margin-top:8px;white-space:pre-wrap;font-size:13.5px;line-height:1.8'>" + escapeHtml(f.content) + "</div>" +
+        "</div>";
+      }).join("");
+
+      Array.prototype.forEach.call(box.querySelectorAll("[data-read]"), function(b){
+        b.addEventListener("click", function(){
+          var read = b.getAttribute("data-cur") !== "1";
+          fetch("/api/feedback/read",{method:"POST",headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({id:b.getAttribute("data-read"), read:read})})
+            .then(function(r){return r.json();}).then(function(res){
+              if(!res.ok) throw new Error(res.error||"失败"); loadFeedback();
+            }).catch(function(e){ toast("操作失败："+e.message,true); });
+        });
+      });
+      Array.prototype.forEach.call(box.querySelectorAll("[data-fdel]"), function(b){
+        b.addEventListener("click", function(){
+          if(!confirm("删除这条意见？")) return;
+          fetch("/api/feedback/delete",{method:"POST",headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({id:b.getAttribute("data-fdel")})})
+            .then(function(r){return r.json();}).then(function(res){
+              if(!res.ok) throw new Error(res.error||"失败"); toast("已删除"); loadFeedback();
+            }).catch(function(e){ toast("删除失败："+e.message,true); });
+        });
+      });
+    }).catch(function(){ box.innerHTML = "<div class='hint'>读取失败</div>"; });
+  }
+
+  function escapeHtml(s){
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];
+    });
+  }
+
+  /* ---------- 操作日志 ---------- */
+  function loadAudit(){
+    var box = document.getElementById("auditList");
+    if(!box) return;
+    fetch("/api/audit", {cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
+      if(!j.ok || !j.list.length){ box.innerHTML = "<div class='hint'>还没有记录。</div>"; return; }
+      box.innerHTML = j.list.map(function(a){
+        return "<div style='display:flex;gap:12px;align-items:baseline;padding:8px 0;border-top:1px solid #b0b0b0;font-size:12.5px'>" +
+          "<span class='hint' style='font-family:Consolas,monospace;flex:0 0 132px'>" +
+            new Date(a.at).toLocaleString("zh-CN") + "</span>" +
+          "<span style='flex:0 0 72px'><b>" + escapeHtml(a.by) + "</b></span>" +
+          "<span style='flex:0 0 88px;color:#7c5f2e'>" + escapeHtml(a.action) + "</span>" +
+          "<span style='flex:1'>" + escapeHtml(a.target) +
+            (a.detail ? " <span class='hint'>" + escapeHtml(a.detail) + "</span>" : "") + "</span></div>";
+      }).join("");
+    }).catch(function(){ box.innerHTML = "<div class='hint'>读取失败</div>"; });
+  }
+
+  /* ---------- 数据备份 ---------- */
+  function loadBackups(){
+    var box = document.getElementById("backupList");
+    if(!box) return;
+    fetch("/api/backup/list", {cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
+      if(!j.ok || !j.list.length){ box.innerHTML = "<div class='hint'>还没有备份。</div>"; return; }
+      box.innerHTML = j.list.map(function(b){
+        return "<div style='display:flex;gap:12px;align-items:center;padding:8px 0;border-top:1px solid #b0b0b0'>" +
+          "<div style='flex:1;font-family:Consolas,monospace;font-size:12px'>" +
+          new Date(b.at).toLocaleString("zh-CN") + "</div>" +
+          "<a class='btn sm' href='/stock/api/backup/get?id=" + encodeURIComponent(b.id) + "'>下载</a></div>";
+      }).join("");
+    }).catch(function(){ box.innerHTML = "<div class='hint'>读取失败</div>"; });
+  }
+
+  var bBk = document.getElementById("btnBackup");
+  if(bBk) bBk.addEventListener("click", function(){
+    bBk.disabled = true;
+    document.getElementById("backupState").textContent = "备份中…";
+    fetch("/api/backup/run", {method:"POST", headers:{"Content-Type":"application/json"}, body:"{}"})
+      .then(function(r){return r.json();}).then(function(j){
+        if(!j.ok) throw new Error(j.error||"失败");
+        document.getElementById("backupState").textContent = "完成，大小 " + Math.round(j.size/1024) + " KB";
+        loadBackups();
+      }).catch(function(e){ document.getElementById("backupState").textContent = "失败：" + e.message; })
+      .then(function(){ bBk.disabled = false; });
+  });
+
+  /* ---------- 领地主页内容 ---------- */
+  function lines(v){ return String(v||"").split("\n").map(function(s){return s.trim();}).filter(Boolean); }
+  function pairs(v){
+    return lines(v).map(function(s){
+      var p=s.split("|");
+      return { a:(p[0]||"").trim(), b:(p[1]||"").trim(), c:(p[2]||"").trim() };
+    });
+  }
+
+  function fillSite(c){
+    c = c || {};
+    var h = c.hero || {}, st = c.stats || [], it = c.intro || {}, ru = c.rules || {};
+    $("sTitle").value = h.title || "";
+    $("sSub").value = h.subtitle || "";
+    $("sKicker").value = h.kicker || "";
+    $("sCode").value = c.disclosure || "";
+    var fw = c.foreword || {};
+    $("fwPoemIn").value = (fw.poem || []).join("\n");
+    $("fwWelcomeIn").value = fw.welcome || "";
+    $("fwBodyIn").value = fw.body || "";
+    $("fwSignIn").value = fw.sign || "";
+    $("sStats").value = st.map(function(s){ return [s.v, s.u||"", s.l||""].join("|"); }).join("\n");
+    $("sIntroQuote").value = it.quote || "";
+    $("sIntroRules").value = (it.rules||[]).join("\n");
+    $("sIntroFacts").value = (it.facts||[]).map(function(f){ return [f.t, f.d||""].join("|"); }).join("\n");
+    $("sLandmarks").value = (c.landmarks||[]).map(function(l){ return [l.t, l.d||""].join("|"); }).join("\n");
+    $("sRuleQuote").value = ru.quote || "";
+    $("sRuleItems").value = (ru.items||[]).join("\n");
+    $("sNews").value = (c.news||[]).map(function(n){ return [n.d, n.t].join("|"); }).join("\n");
+  }
+
+  function collectSite(){
+    var stats = pairs($("sStats").value).map(function(p){ return { v:p.a, u:p.b, l:p.c }; });
+    var facts = pairs($("sIntroFacts").value).map(function(p){ return { t:p.a, d:p.b }; });
+    var lms   = pairs($("sLandmarks").value).map(function(p){ return { t:p.a, d:p.b }; });
+    var news  = pairs($("sNews").value).map(function(p){ return { d:p.a, t:p.b }; });
+    return {
+      hero: {
+        title: $("sTitle").value.trim(),
+        subtitle: $("sSub").value.trim(),
+        kicker: $("sKicker").value.trim(),
+      },
+      foreword: {
+        label: "FOREWORD · 引言",
+        poem: lines($("fwPoemIn").value),
+        welcome: $("fwWelcomeIn").value.trim(),
+        body: $("fwBodyIn").value.trim(),
+        sign: $("fwSignIn").value.trim()
+      },
+      stats: stats,
+      intro: {
+        quote: $("sIntroQuote").value.trim(),
+        rules: lines($("sIntroRules").value),
+        facts: facts
+      },
+      landmarks: lms,
+      rules: { quote: $("sRuleQuote").value.trim(), items: lines($("sRuleItems").value) },
+      news: news,
+      disclosure: $("sCode").value.trim()
+    };
+  }
+
+  function loadSite(){
+    fetch("/api/site", {cache:"no-store"}).then(function(r){return r.json();}).then(function(c){
+      if(c && (c.hero || c.stats)){
+        fillSite(c);
+        if(c.hero && c.hero.meta) window.PX_SITE_META = c.hero.meta;
+      } else {
+        // 没有配置过：预填一份默认，方便直接改
+        fillSite({
+          hero: {
+            title:"东北小巴黎",
+            subtitle:"A SMALL TERRITORY, KEPT IN ORDER",
+            kicker:"EST. WEEK 8 · SETTLEMENT OF TWELVE",
+            lead:"北面是嵌着雕像的山，中间是十字主街与一方广场，东门接着仓库与集市，南边是农田与鱼塘。这里不靠浪漫，靠的是<b>每一笔收支都留痕、每一次分红都公示</b>。",
+            meta:[{k:"COORD",v:"120, 64, −340"},{k:"AREA",v:"128 × 64 格"},{k:"POPULATION",v:"12 / 16"},{k:"FOUNDED",v:"第 8 周"}]
+          },
+          stats:[{v:"12",u:"人",l:"RESIDENTS"},{v:"7",u:"座",l:"PUBLIC BUILDINGS"},{v:"42",u:"w",l:"WEEKLY OUTPUT"},{v:"3",u:"家",l:"TRADING HOUSES"}],
+          intro:{quote:"一座从山脚长出来的聚落，<em>按十字轴铺开</em>。北轴通雕像，东西主轴通仓储与集市，四角分置公共、居住与农林。",
+                 rules:["山南平原，北靠雕像山，东接主干道","十字轴 + 四象限，主街宽 5 格，两侧各留 4 格","公共区放在路北 —— 让人愿意过马路"],
+                 facts:[{t:"选址",d:"全图等高线最稀的一片平地，落差不超过三格"},{t:"路网",d:"主轴 13 格路廊，次街 7 格，巷 3 格；街区 24×32"},{t:"公共资产",d:"仓库、工坊、附魔室、农田、鱼塘、集市、雕像广场"}]},
+          landmarks:[{t:"雕像山",d:"山体嵌像，两侧石阶下行至山脚广场"},{t:"中央广场",d:"十字路口，11×11，公告牌与集会所在"},{t:"仓储区",d:"西侧上锁仓库与装卸场，公库所在"},{t:"东门集市",d:"摊位、食堂与交易点，人流最密"},{t:"农林区",d:"15×15 农田与人工鱼塘，食物自给"},{t:"集体宿舍",d:"15×11，八床，新人第一站"}],
+          rules:{quote:"在这里，<em>信任不是靠说的</em>，是靠可查的记录。",
+                 items:["住满 7 天且贡献达标，可获 1 股认购权；前 5 名创始居民额外享 5% 公库分红","公库三把钥匙：执事、会计、监事；单笔超过 5w 需两人同意","每周日晚结算：净利 70% 按股分配，30% 留存；公示编号与游戏内公告牌一致"]},
+          news:[{d:"2026.11.23",t:"第 12 周分红已发放，每股 2.38w，公示编号 PX-W12-7F3A"}],
+          disclosure:"PX-W12-7F3A"
+        });
+        window.PX_SITE_META = [{k:"COORD",v:"120, 64, −340"},{k:"AREA",v:"128 × 64 格"},{k:"POPULATION",v:"12 / 16"},{k:"FOUNDED",v:"第 8 周"}];
+      }
+    }).catch(function(){});
+  }
+
+  var bs=document.getElementById("btnSite");
+  if(bs) bs.addEventListener("click", function(){
+    bs.disabled=true;
+    var payload = collectSite();
+    fetch("/api/site",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({content:payload})})
+      .then(function(r){return r.json();}).then(function(j){
+        if(!j.ok) throw new Error(j.error||"失败");
+        $("siteState").textContent = "已保存 · " + new Date().toLocaleTimeString("zh-CN");
+        toast("主页内容已保存");
+      }).catch(function(e){ $("siteState").textContent = "保存失败：" + e.message; })
+      .then(function(){ bs.disabled=false; });
+  });
+
+  /* ---------- 邀请码 ---------- */
+  function loadInvites(){
+    if(!window.PX_ME) return;
+    fetch("/api/invites", {cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
+      if(!j.ok) return;
+      var box=$("inviteList"); box.innerHTML="";
+      var unused=(j.invites||[]).filter(function(x){return !x.used_by;}).length;
+      $("inviteQuota").textContent = "手上未使用：" + unused + " / 上限 " + j.quota;
+      if(!(j.invites||[]).length){ box.innerHTML="<div class='hint'>还没有邀请码，点上面生成一个。</div>"; return; }
+      var h="<table class='mc'><thead><tr><th>邀请码</th><th>状态</th><th>生成时间</th><th style='width:90px'>操作</th></tr></thead><tbody>";
+      j.invites.forEach(function(inv){
+        var d=new Date(Number(inv.created_at)||0);
+        var ds=d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
+        h+="<tr><td style='font-family:Consolas,monospace;letter-spacing:1px'>"+inv.code+"</td>"+
+           "<td>"+(inv.used_by?"<span class='tag idle'>已使用</span>":"<span class='tag ok'>可用</span>")+"</td>"+
+           "<td style='font-size:12px;color:#5f5f5f'>"+ds+"</td>"+
+           "<td>"+(inv.used_by?"":"<button class='btn sm' data-copy='"+inv.code+"'>复制</button>")+"</td></tr>";
+      });
+      box.innerHTML=h+"</tbody></table>";
+      Array.prototype.forEach.call(box.querySelectorAll("[data-copy]"),function(b){
+        b.addEventListener("click",function(){
+          var code=b.getAttribute("data-copy");
+          if(navigator.clipboard&&navigator.clipboard.writeText){
+            navigator.clipboard.writeText(code).then(function(){ b.textContent="已复制"; });
+          } else { b.textContent=code; }
+        });
+      });
+    }).catch(function(){});
+  }
+
+  var bi=document.getElementById("btnInvite");
+  if(bi) bi.addEventListener("click", function(){
+    bi.disabled=true;
+    fetch("/api/invites",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({count:1})})
+      .then(function(r){return r.json();}).then(function(j){
+        if(!j.ok) throw new Error(j.error||"失败");
+        toast("已生成：" + j.codes.join("、")); loadInvites();
+      }).catch(function(e){ toast("生成失败："+e.message,true); })
+      .then(function(){ bi.disabled=false; });
+  });
+
+  /* ---------- 登录校验 ---------- */
+  function boot(){
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        if(!j.ok){ location.href = "login.html"; return; }
+        $("whoami").textContent = "已登录：" + j.user.username + (j.user.isAdmin ? "（管理员）" : "") + " · 只显示你有权限管理的公司";
+        window.PX_ME = j.user;
+        if (j.user.isAdmin) {
+          var bk = document.getElementById("backupPanel"); if (bk) bk.style.display = "";
+          var fbp = document.getElementById("fbPanel"); if (fbp) fbp.style.display = "";
+          var ap = document.getElementById("auditPanel"); if (ap) ap.style.display = "";
+          var w = document.getElementById("adminResetWrap");
+          if (w) w.style.display = "";
+        }
+        load();
+        loadInvites();
+        initAccount();
+        loadSite();
+        loadShops();
+        if (j.user.isAdmin) loadBackups();
+        if (j.user.isAdmin) loadFeedback();
+        if (j.user.isAdmin) loadAudit();
+      })
+      .catch(function(){ location.href = "login.html"; });
+  }
+
+  var lo = document.getElementById("btnLogout");
+  if(lo) lo.addEventListener("click", function(){
+    try { localStorage.removeItem("px_token"); localStorage.removeItem("px_user"); } catch(e){}
+    location.href = "login.html";
+  });
+
+  boot();
+})();
+</script>
+</body>
+</html>

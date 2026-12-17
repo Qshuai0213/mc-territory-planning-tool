@@ -10,3 +10,6 @@ preview-*.png
 # OS / editor
 Thumbs.db
 .DS_Store
+
+# stock-system private local database (contains account hashes)
+stock-system/data/

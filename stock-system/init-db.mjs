@@ -1,0 +1,6 @@
+import fs from 'node:fs'; import path from 'node:path';
+const [snapshotPath, outPath] = process.argv.slice(2);
+if (!snapshotPath || !outPath) { console.error('usage: node init-db.mjs <snapshot.json> <db.json>'); process.exit(1); }
+const snap = JSON.parse(fs.readFileSync(snapshotPath, 'utf8')); const now = Date.now();
+const db = { px_state: [{ id: 'state', value: snap.state || { companies: [] }, updated_at: now }], px_users: snap.users || [], px_site: [{ id: 'home', value: snap.site || {}, updated_at: now }], px_shops: (snap.shops || []).map(s => ({ id: s.id, value: s, updated_at: Number(s.updatedAt) || now })), px_invites: snap.invites || [], px_backups: [], px_feedback: [], px_audit: [] };
+fs.mkdirSync(path.dirname(outPath), { recursive: true }); fs.writeFileSync(outPath, JSON.stringify(db)); console.log('seeded database: users=' + db.px_users.length + ' companies=' + ((snap.state && snap.state.companies) || []).length + ' shops=' + db.px_shops.length + ' invites=' + db.px_invites.length);

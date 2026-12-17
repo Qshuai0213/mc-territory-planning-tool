@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>像素聚落 · 股权交易所</title>
+<link rel="icon" href="../favicon.png">
+<link rel="apple-touch-icon" href="../favicon.png">
+<meta name="theme-color" content="#fbfaf8">
+<meta name="description" content="商号、股东名册、每周营收与分红记录，全部公开可查。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="东北小巴黎">
+<meta property="og:title" content="股权交易所 · 东北小巴黎">
+<meta property="og:description" content="商号、股东名册、每周营收与分红记录，全部公开可查。">
+<meta property="og:image" content="https://eyescloud.club/stock/og-cover.jpg">
+<meta property="og:url" content="https://eyescloud.club/stock/shares/">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="stylesheet" href="style.css?v=2">
+</head>
+<body>
+<nav class="sitenav"><div class="in">
+  <a class="brand" href="../">东北小巴黎</a>
+  <div class="links">
+    <a href="../">社区</a>
+    <a href="../#rules">制度</a>
+    <a href="../market.html">市场</a>
+    <a href="../feedback.html">意见箱</a>
+    <a href="index.html" class="cur">股权交易所</a>
+  </div>
+</div></nav>
+
+<div class="wrap">
+
+  <header class="title">
+    <h1 id="siteName">像素聚落 · 股权交易所</h1>
+    <div class="sub" id="sub">选择一家商号查看股权公示</div>
+    <div class="code" id="crumb">/ 公司列表</div>
+  </header>
+
+  <!-- 列表视图 -->
+  <div id="viewList">
+    <div class="cards" id="cards"></div>
+  </div>
+
+  <!-- 详情视图 -->
+  <div id="viewDetail" style="display:none">
+    <div style="margin-bottom:12px">
+      <a class="backlink" href="#/">← 返回公司列表</a>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="k">总股本</div><div class="v" id="dShares">—</div><div class="s" id="dSharesSub"></div></div>
+      <div class="kpi"><div class="k">每股净资产</div><div class="v gold" id="dNA">—</div><div class="s" id="dNASub"></div></div>
+      <div class="kpi"><div class="k">本期每股分红</div><div class="v green" id="dPer">—</div><div class="s" id="dPerSub"></div></div>
+      <div class="kpi"><div class="k">累计已分配</div><div class="v" id="dPaid">—</div><div class="s" id="dPaidSub"></div></div>
+    </div>
+
+    <section class="panel">
+      <h2 class="sec">每股分红走势</h2>
+      <div id="lineChart" class="chartbox"></div>
+    </section>
+
+    <section class="panel">
+      <h2 class="sec">营收 / 支出对比</h2>
+      <div id="barChart" class="chartbox"></div>
+    </section>
+
+    <section class="panel">
+      <h2 class="sec">公告板</h2>
+      <div class="ann-list" id="annList"></div>
+    </section>
+
+    <section class="panel">
+      <h2 class="sec">营收与分红</h2>
+      <table class="mc">
+        <thead><tr><th>周</th><th class="num">收入</th><th class="num">支出</th><th class="num">净利</th><th class="num">可分配</th><th class="num">每股</th><th>发放</th><th>备注</th></tr></thead>
+        <tbody id="revBody"></tbody>
+      </table>
+      <p class="hint" style="margin:10px 0 0">净利 = 收入 − 支出　·　可分配 = 净利 × <span id="rateTxt">70%</span>　·　每股 = 可分配 ÷ 总股本</p>
+    </section>
+
+    <section class="panel" id="applyPanel" style="display:none">
+      <h2 class="sec">申请认购</h2>
+      <p class="hint" id="applyHint">提交后等执事确认，确认后你会出现在股东名册里。</p>
+      <div class="row3" style="margin-top:10px">
+        <div class="field"><label>认购股数</label><input id="apShares" type="number" min="1" max="99" value="1"></div>
+        <div class="field" style="grid-column:span 2"><label>留言（可留空）</label><input id="apNote" type="text" placeholder="例如：想用铁锭支付"></div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <button class="btn gold" id="btnApply" type="button">提交认购申请</button>
+        <span class="hint" id="applyState"></span>
+      </div>
+      <div id="myApps" style="margin-top:14px"></div>
+    </section>
+
+    <section class="panel">
+      <h2 class="sec">股东名册</h2>
+      <table class="mc">
+        <thead><tr><th>编号</th><th>持有人</th><th class="num">股数</th><th class="num">分红比例</th><th class="num">本期实得</th><th class="num">对应净资产</th></tr></thead>
+        <tbody id="holderBody"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <footer class="foot">
+    <span id="authBar"></span><br>
+    本站为副本，正本在游戏内成书名册 · 公示编号与游戏内公告牌必须一致
+  </footer>
+</div>
+
+<script>
+(function () {
+  var bar = document.getElementById("authBar");
+  var u = window.pxUser && window.pxUser();
+  var t = window.pxToken && window.pxToken();
+  if (bar) {
+    if (t && u) {
+      bar.innerHTML = '已登录：<b>' + u.username + '</b> · <a href="admin.html">我的公司</a> · <a href="javascript:void(0)" id="lo">退出</a>';
+      var lo = document.getElementById("lo");
+      if (lo) lo.onclick = function () { window.pxLogout(); };
+    } else {
+      bar.innerHTML = '<a href="login.html">登录 / 注册</a> · 登录后可以创建并管理自己的公司';
+    }
+  }
+})();
+</script>
+
+<script src="config.js"></script>
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var STATE = null;
+  var fmt = function(n){
+    if(n===null||n===undefined||isNaN(n)) return "—";
+    return (Math.round(n*100)/100).toFixed(2).replace(/\.00$/,"") + "w";
+  };
+  var esc = function(s){
+    return String(s||"").replace(/[&<>"]/g, function(c){
+      return ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c];
+    });
+  };
+  function totalShares(c){ return (c.shareholders||[]).reduce(function(s,h){return s+(Number(h.shares)||0);},0); }
+  function issued(c){ return (c.shareholders||[]).reduce(function(s,h){return s+(h.name?(Number(h.shares)||0):0);},0); }
+  function lastRev(c){ var r=c.revenues||[]; return r[r.length-1]||{}; }
+
+  /* ---------- 图表 ---------- */
+  function svgWrap(inner, w, h){
+    return "<svg viewBox='0 0 "+w+" "+h+"' preserveAspectRatio='xMidYMid meet' class='chart'>"+inner+"</svg>";
+  }
+
+  function lineChart(labels, values, color){
+    if(values.length < 2) return "<div class='hint'>至少需要两周数据才能画走势。</div>";
+    var W=680,H=240,pl=52,pr=18,pt=22,pb=34;
+    var mn=Math.min.apply(null,values), mx=Math.max.apply(null,values);
+    var pad=(mx-mn)*0.25 || 0.5;
+    var lo=Math.max(0,mn-pad), hi=mx+pad;
+    var stepX=(W-pl-pr)/(values.length-1);
+    var y=function(v){ return pt+(H-pt-pb)*(1-(v-lo)/(hi-lo)); };
+    var s="";
+    for(var g=0;g<=3;g++){
+      var gy=pt+(H-pt-pb)*g/3, gv=hi-(hi-lo)*g/3;
+      s+="<line x1='"+pl+"' y1='"+gy+"' x2='"+(W-pr)+"' y2='"+gy+"' stroke='#9a9a9a' stroke-width='1' stroke-dasharray='4 4'/>";
+      s+="<text x='"+(pl-8)+"' y='"+(gy+4)+"' text-anchor='end' class='ca'>"+gv.toFixed(2)+"</text>";
+    }
+    var pts=values.map(function(v,i){ return (pl+i*stepX)+","+y(v); });
+    s+="<polyline points='"+pts.join(" ")+"' fill='none' stroke='"+color+"' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'/>";
+    values.forEach(function(v,i){
+      var cx=pl+i*stepX, cy=y(v);
+      s+="<rect x='"+(cx-6)+"' y='"+(cy-6)+"' width='12' height='12' fill='#fff' stroke='"+color+"' stroke-width='4'/>";
+      s+="<text x='"+cx+"' y='"+(cy-14)+"' text-anchor='middle' class='cv'>"+v.toFixed(2)+"</text>";
+      s+="<text x='"+cx+"' y='"+(H-pb+20)+"' text-anchor='middle' class='ca'>"+labels[i]+"</text>";
+    });
+    return svgWrap(s,W,H);
+  }
+
+  function barChart(labels, series){
+    var n=labels.length;
+    if(!n) return "<div class='hint'>还没有营收数据。</div>";
+    var W=680,H=240,pl=52,pr=18,pt=22,pb=38;
+    var all=[]; series.forEach(function(s){ all=all.concat(s.values); });
+    var hi=Math.max.apply(null,all)*1.15 || 1;
+    var band=(W-pl-pr)/n, bw=Math.min(26,(band-16)/series.length);
+    var y=function(v){ return pt+(H-pt-pb)*(1-v/hi); };
+    var s="";
+    for(var g=0;g<=3;g++){
+      var gy=pt+(H-pt-pb)*g/3, gv=hi-(hi*g/3);
+      s+="<line x1='"+pl+"' y1='"+gy+"' x2='"+(W-pr)+"' y2='"+gy+"' stroke='#9a9a9a' stroke-width='1' stroke-dasharray='4 4'/>";
+      s+="<text x='"+(pl-8)+"' y='"+(gy+4)+"' text-anchor='end' class='ca'>"+gv.toFixed(0)+"</text>";
+    }
+    labels.forEach(function(lab,i){
+      var x0=pl+band*i+(band-series.length*bw)/2;
+      series.forEach(function(ser,j){
+        var v=ser.values[i]||0;
+        var bx=x0+j*bw, by=y(v), bh=(H-pb)-by;
+        s+="<rect x='"+bx+"' y='"+by+"' width='"+(bw-4)+"' height='"+Math.max(0,bh)+"' fill='"+ser.color+"' stroke='#2b2b2b' stroke-width='2'/>";
+      });
+      s+="<text x='"+(pl+band*i+band/2)+"' y='"+(H-pb+20)+"' text-anchor='middle' class='ca'>"+lab+"</text>";
+    });
+    return svgWrap(s,W,H);
+  }
+
+  /* ---------- 列表 ---------- */
+  function renderList(){
+    $("viewList").style.display="";
+    $("viewDetail").style.display="none";
+    $("crumb").textContent = "/ 公司列表";
+    $("sub").textContent = "共 " + (STATE.companies||[]).length + " 家商号 · 点一张卡片进入";
+    var box=$("cards"); box.innerHTML="";
+    (STATE.companies||[]).forEach(function(c){
+      var sh=totalShares(c), rev=lastRev(c);
+      var na=sh? (c.netAsset||0)/sh : 0;
+      var el=document.createElement("a");
+      el.className="card";
+      el.href="#/c/"+c.id;
+      el.innerHTML =
+        "<div class='card-h'><span class='card-t'>"+esc(c.name)+"</span><span class='card-code'>"+esc(c.code||"")+"</span></div>"+
+        "<div class='card-tag'>"+esc(c.tagline||"")+"</div>"+
+        "<div class='card-grid'>"+
+          "<div><b>"+sh+"</b><span>总股本</span></div>"+
+          "<div><b>"+fmt(na)+"</b><span>每股净资产</span></div>"+
+          "<div><b class='green'>"+fmt(rev.perShare)+"</b><span>最新每股</span></div>"+
+          "<div><b>"+(c.announcements||[]).length+"</b><span>公告</span></div>"+
+        "</div>"+
+        "<div class='card-f'>第 "+(c.currentWeek||"-")+" 周 · 分红 "+
+          Math.round((c.payoutRatio||0.7)*100)+"% · 点击进入 →</div>";
+      box.appendChild(el);
+    });
+    if(!(STATE.companies||[]).length){
+      box.innerHTML="<div class='panel'><div class='hint'>还没有公司，去<a href='admin.html'>后台</a>新建一个。</div></div>";
+    }
+  }
+
+  /* ---------- 详情 ---------- */
+  function renderDetail(id){
+    var c=(STATE.companies||[]).find(function(x){return x.id===id;});
+    if(!c){ location.hash="#/"; return; }
+    $("viewList").style.display="none";
+    $("viewDetail").style.display="";
+    $("crumb").textContent = "/ " + c.name;
+    $("sub").textContent = c.tagline || "";
+
+    var sh=totalShares(c), isd=issued(c), revs=c.revenues||[], last=lastRev(c);
+    var paid=revs.reduce(function(s,r){return s+(r.distributable||0);},0);
+    var na=c.netAsset||0;
+
+    $("dShares").textContent = sh+" 股";
+    $("dSharesSub").textContent = "已发行 "+isd+" 股";
+    $("dNA").textContent = fmt(sh? na/sh : 0);
+    $("dNASub").textContent = "净资产 "+fmt(na);
+    $("dPer").textContent = fmt(last.perShare);
+    $("dPerSub").textContent = last.week? ("第 "+last.week+" 周") : "—";
+    $("dPaid").textContent = fmt(paid);
+    $("dPaidSub").textContent = "共 "+revs.length+" 期";
+    $("rateTxt").textContent = Math.round((c.payoutRatio||0.7)*100)+"%";
+
+    // 图表
+    var labels=revs.map(function(r){return "W"+r.week;});
+    var pers=revs.map(function(r){return Number(r.perShare)||0;});
+    $("lineChart").innerHTML = lineChart(labels, pers, "#1e7a3a");
+    $("barChart").innerHTML = barChart(labels, [
+      {name:"收入", color:"#4a8fd4", values:revs.map(function(r){return Number(r.income)||0;})},
+      {name:"支出", color:"#c0392b", values:revs.map(function(r){return Number(r.expense)||0;})}
+    ]);
+
+    // 公告
+    var box=$("annList"); box.innerHTML="";
+    var anns=c.announcements||[];
+    if(!anns.length) box.innerHTML="<div class='hint'>还没有公告。</div>";
+    anns.forEach(function(a){
+      var el=document.createElement("div"); el.className="ann";
+      el.innerHTML="<div class='h'>"+(a.pinned?"<span class='pin'>置顶</span>":"")+
+        "<span class='t'>"+esc(a.title)+"</span><span class='d'>"+esc(a.date)+"</span></div>"+
+        "<div class='b'>"+esc(a.body)+"</div>";
+      box.appendChild(el);
+    });
+
+    // 表格
+    var tb=$("revBody"); tb.innerHTML="";
+    var me = (window.pxUser && window.pxUser()) || null;
+    var isHolder = !!(me && (c.shareholders||[]).some(function(h){ return h.name === me.username; }));
+    revs.slice().reverse().forEach(function(r){
+      var tr=document.createElement("tr");
+      var acks = r.acks || [];
+      var mine = me && acks.indexOf(me.username) >= 0;
+      var status = r.paid
+        ? "<span class='tag ok'>已发放</span>" + (acks.length ? " <span class='hint'>"+acks.length+" 人已确认</span>" : "")
+        : "<span class='tag idle'>待发放</span>";
+      var ackBtn = (r.paid && isHolder && !mine)
+        ? " <button class='btn sm' data-ack='"+r.week+"' type='button'>我收到了</button>"
+        : (mine ? " <span class='tag ok'>已确认</span>" : "");
+      tr.innerHTML="<td>第 "+r.week+" 周</td><td class='num'>"+fmt(r.income)+"</td><td class='num'>"+
+        fmt(r.expense)+"</td><td class='num'>"+fmt(r.net)+"</td><td class='num'>"+fmt(r.distributable)+
+        "</td><td class='num em'>"+fmt(r.perShare)+"</td><td>"+status+ackBtn+"</td><td>"+esc(r.note||"")+"</td>";
+      tb.appendChild(tr);
+    });
+    Array.prototype.forEach.call(tb.querySelectorAll("[data-ack]"), function(b){
+      b.addEventListener("click", function(){
+        b.disabled = true;
+        fetch("/api/revenue/ack",{method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({companyId:c.id, week:Number(b.getAttribute("data-ack"))})})
+          .then(function(r){return r.json();}).then(function(j){
+            if(!j.ok) throw new Error(j.error||"失败");
+            location.reload();
+          }).catch(function(e){ alert("确认失败："+e.message); b.disabled=false; });
+      });
+    });
+
+    var hb=$("holderBody"); hb.innerHTML="";
+    var payoutMap={};
+    (last.payouts||[]).forEach(function(p){ payoutMap[p.name] = p.amount; });
+    (c.shareholders||[]).forEach(function(h,i){
+      var tr=document.createElement("tr");
+      var ratio = h.ratio===undefined ? 1 : h.ratio;
+      var got = payoutMap[h.name || "（空位）"];
+      tr.innerHTML="<td style='font-family:Consolas,monospace'>PX-"+String(i+1).padStart(4,"0")+"</td><td>"+
+        (h.name?esc(h.name):"<span class='hint'>（空位）</span>")+"</td><td class='num'>"+(h.shares||0)+
+        "</td><td class='num'>"+Math.round(ratio*100)+"%</td><td class='num'>"+
+        (got===undefined?"—":fmt(got))+
+        "</td><td class='num'>"+fmt(sh? (na/sh)*(h.shares||0):0)+"</td>";
+      hb.appendChild(tr);
+    });
+    // 认购面板
+    var panel = $("applyPanel");
+    if (panel) {
+      if (!me) {
+        panel.style.display = "none";
+      } else if (isHolder) {
+        panel.style.display = "";
+        $("applyHint").innerHTML = "你已经是这家公司的股东（" + esc(me.username) + "）。";
+        $("btnApply").style.display = "none";
+        $("myApps").innerHTML = "";
+        document.getElementById("apShares").disabled = true;
+        document.getElementById("apNote").disabled = true;
+      } else {
+        panel.style.display = "";
+        $("btnApply").style.display = "";
+        document.getElementById("apShares").disabled = false;
+        document.getElementById("apNote").disabled = false;
+        $("applyHint").innerHTML = "以 <b>" + esc(me.username) + "</b> 的身份申请入股，提交后等执事确认。";
+        $("btnApply").onclick = function () {
+          var n = parseInt($("apShares").value, 10) || 1;
+          $("btnApply").disabled = true;
+          fetch("/api/subscribe", { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ companyId: c.id, shares: n, note: $("apNote").value }) })
+            .then(function (r) { return r.json(); })
+            .then(function (j) {
+              if (!j.ok) throw new Error(j.error || "失败");
+              $("applyState").textContent = "已提交，等执事确认";
+              loadMine(c);
+            })
+            .catch(function (e) { $("applyState").textContent = e.message; })
+            .then(function () { $("btnApply").disabled = false; });
+        };
+        loadMine(c);
+      }
+    }
+  }
+
+  function loadMine(c) {
+    var box = $("myApps");
+    if (!box) return;
+    fetch("/api/subscribe/mine", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        var mine = (j.list || []).filter(function (a) { return a.companyId === c.id; });
+        if (!mine.length) { box.innerHTML = ""; return; }
+        box.innerHTML = "<div class='hint'>我的申请：</div>" + mine.map(function (a) {
+          var tag = a.status === "approved" ? "<span class='tag ok'>已通过</span>"
+            : a.status === "rejected" ? "<span class='tag bad'>已拒绝</span>"
+            : "<span class='tag idle'>待处理</span>";
+          return "<div style='font-size:13px;padding:6px 0;border-top:1px solid #b0b0b0'>第 " +
+            new Date(a.at).toLocaleDateString("zh-CN") + " · " + a.shares + " 股 " + tag +
+            (a.note ? " · <span class='hint'>" + esc(a.note) + "</span>" : "") + "</div>";
+        }).join("");
+      })
+      .catch(function () {});
+  }
+
+  function route() {
+    var m=location.hash.match(/^#\/c\/(.+)$/);
+    if(m) renderDetail(m[1]); else renderList();
+  }
+
+  fetch("/api/state",{cache:"no-store"}).then(function(r){return r.json();}).then(function(D){
+    STATE=D;
+    $("siteName").textContent=(D.site&&D.site.name)||"像素聚落 · 股权交易所";
+    route();
+    window.addEventListener("hashchange", route);
+  }).catch(function(e){
+    document.body.insertAdjacentHTML("afterbegin",
+      "<div class='panel dark' style='color:#ff9b9b'>读取失败："+e+"（确认 server.js 在运行）</div>");
+  });
+})();
+</script>
+</body>
+</html>

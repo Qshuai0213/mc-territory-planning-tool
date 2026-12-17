@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>登录 · 像素聚落股权交易所</title>
+<link rel="stylesheet" href="style.css?v=2">
+</head>
+<body>
+<nav class="sitenav"><div class="in">
+  <a class="brand" href="../">东北小巴黎</a>
+  <div class="links">
+    <a href="../">社区</a>
+    <a href="../#rules">制度</a>
+    <a href="../market.html">市场</a>
+    <a href="../feedback.html">意见箱</a>
+    <a href="index.html" class="cur">股权交易所</a>
+  </div>
+</div></nav>
+
+<div class="wrap" style="max-width:520px">
+
+  <header class="title">
+    <h1 style="font-size:22px">像素聚落 · 股权交易所</h1>
+    <div class="sub">登录后管理你自己的公司</div>
+    <div class="code" id="hint">未登录</div>
+  </header>
+
+  <section class="panel">
+    <div style="display:flex;gap:10px;margin-bottom:16px">
+      <button class="btn" id="tabLogin" type="button">登录</button>
+      <button class="btn plain" id="tabReg" type="button">注册</button>
+    </div>
+
+    <div class="field">
+      <label>用户名（2–16 字，中英文/数字/下划线）</label>
+      <input id="uName" type="text" autocomplete="username" placeholder="例如：Steve">
+    </div>
+    <div class="field">
+      <label>密码（至少 4 位）</label>
+      <input id="uPass" type="password" autocomplete="current-password" placeholder="••••••">
+    </div>
+    <div class="field" id="pass2Wrap" style="display:none">
+      <label>再输一次密码</label>
+      <input id="uPass2" type="password" autocomplete="new-password" placeholder="••••••">
+    </div>
+
+    <div class="field" id="inviteWrap" style="display:none">
+      <label>邀请码（8 位，找站长或朋友要）</label>
+      <input id="uInvite" type="text" placeholder="例如 INIT4K7M" style="text-transform:uppercase;letter-spacing:2px;font-family:Consolas,monospace">
+    </div>
+
+    <div style="display:flex;gap:10px;align-items:center;margin-top:6px">
+      <button class="btn gold" id="btnGo" type="button">登录</button>
+      <a href="../" class="backlink">← 回公示页</a>
+    </div>
+
+    <div id="msg" style="margin-top:12px;font-size:13px;color:#b03030"></div>
+  </section>
+
+  <footer class="foot">
+    账号只存在你自己的云环境里 · 密码用 scrypt 加盐存储，不存明文
+  </footer>
+</div>
+
+<script src="config.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var mode = "login";
+
+  function setMode(m) {
+    mode = m;
+    $("tabLogin").className = m === "login" ? "btn" : "btn plain";
+    $("tabReg").className = m === "reg" ? "btn" : "btn plain";
+    $("pass2Wrap").style.display = m === "reg" ? "" : "none";
+    $("inviteWrap").style.display = m === "reg" ? "" : "none";
+    $("btnGo").textContent = m === "reg" ? "注册并登录" : "登录";
+    $("msg").textContent = "";
+  }
+  $("tabLogin").onclick = function () { setMode("login"); };
+  $("tabReg").onclick = function () { setMode("reg"); };
+
+  function show(text, bad) {
+    var el = $("msg");
+    el.textContent = text;
+    el.style.color = bad ? "#b03030" : "#1e7a3a";
+  }
+
+  $("btnGo").onclick = function () {
+    var username = ($("uName").value || "").trim();
+    var password = $("uPass").value || "";
+    if (!username || !password) { show("用户名和密码都要填", true); return; }
+
+    if (mode === "reg") {
+      if (($("uPass2").value || "") !== password) { show("两次密码不一样", true); return; }
+      if (!($("uInvite").value || "").trim()) { show("注册需要邀请码", true); return; }
+    }
+
+    var url = mode === "reg" ? "/api/auth/register" : "/api/auth/login";
+    var payload = { username: username, password: password };
+    if (mode === "reg") payload.invite = ($("uInvite").value || "").trim().toUpperCase();
+    $("btnGo").disabled = true;
+    fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    })
+      .then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); })
+      .then(function (res) {
+        if (!res.j.ok) throw new Error(res.j.error || "失败");
+        localStorage.setItem("px_token", res.j.token);
+        localStorage.setItem("px_user", JSON.stringify(res.j.user));
+        show("成功，正在进入后台…", false);
+        setTimeout(function () { location.href = "admin.html"; }, 500);
+      })
+      .catch(function (e) { show(e.message, true); })
+      .then(function () { $("btnGo").disabled = false; });
+  };
+
+  $("uPass").addEventListener("keydown", function (e) { if (e.key === "Enter") $("btnGo").click(); });
+  $("uPass2").addEventListener("keydown", function (e) { if (e.key === "Enter") $("btnGo").click(); });
+
+  var t = localStorage.getItem("px_token");
+  if (t) {
+    fetch("/api/auth/me").then(function (r) { return r.json(); }).then(function (j) {
+      if (j.ok) {
+        $("hint").textContent = "已登录：" + j.user.username;
+        setTimeout(function () { location.href = "admin.html"; }, 800);
+      }
+    });
+  }
+})();
+</script>
+</body>
+</html>
