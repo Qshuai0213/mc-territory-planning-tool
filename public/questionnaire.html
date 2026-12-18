@@ -22,6 +22,10 @@ button{cursor:pointer}
 .brand small{display:block;font-family:Consolas,ui-monospace,monospace;font-size:9px;letter-spacing:.16em;color:#8a7b63;line-height:1.6}
 .back{font-size:12px;border:1px solid rgba(36,71,58,.25);padding:8px 14px;border-radius:999px;background:#fffaf0;white-space:nowrap;transition:.15s}
 .back:hover{background:#fff;border-color:rgba(36,71,58,.45);transform:translateY(-1px)}
+.top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.admin-link{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--ink);background:var(--ink);color:#fffaf0;font-size:12px;font-weight:600;text-decoration:none}
+.admin-link:hover{background:#35594a;border-color:#35594a}
+.q-loading{padding:30px 28px;color:var(--muted);font-size:13px;line-height:1.8}
 .page{max-width:860px;margin:0 auto;padding:10px 22px 70px}
 .hero{position:relative;overflow:hidden;border:1px solid #e6d9bf;border-radius:28px;padding:34px 34px 26px;background:linear-gradient(135deg,#fffdf7 0%,#f8efdb 58%,#f1e8d1 100%);box-shadow:var(--shadow)}
 .hero::after{content:"";position:absolute;right:-66px;bottom:-98px;width:250px;height:250px;border-radius:50%;background:radial-gradient(circle at 36% 35%,#f6d98e 0%,#edbd62 62%,transparent 64%);opacity:.55}
@@ -150,146 +154,95 @@ button{cursor:pointer}
   .rv-actions .rv-btn{flex:1 1 86px;min-height:36px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+/* ===== unslop pass: questionnaire (2026-12-18) ===== */
+body{background:#f3ecdc;background-image:none;background-attachment:scroll}
+.top-actions{gap:8px}
+.back,.admin-link{border-radius:10px;min-height:36px;padding:0 13px;font-size:12px;line-height:34px}
+.back{background:transparent;border-color:rgba(36,71,58,.22)}
+.admin-link{border-color:var(--deep);background:var(--deep)}
+.hero{background:#fffaf0;border-color:#e2d6bd;box-shadow:0 3px 0 rgba(90,70,35,.05);border-radius:22px;padding:32px 32px 26px}
+.hero::after{display:none}
+.hero h1{font-weight:600;letter-spacing:.025em;margin:12px 0 14px}
+.hero h1 em{text-decoration-thickness:2px;text-underline-offset:6px}
+.eyebrow{font-size:11.5px;letter-spacing:.05em;color:var(--muted);font-weight:500}
+.eyebrow span{color:var(--muted)}
+.lead{font-size:13.5px;line-height:1.95;max-width:590px;color:var(--ink2)}
+.meta-line{margin:16px 0 0;color:var(--muted);font-size:11.5px;letter-spacing:.01em}
+.rules-strip{display:block;margin:16px 2px 18px;color:#7b7d6b;font-size:11.5px;line-height:1.8;letter-spacing:.01em}
+.q-card{box-shadow:0 3px 0 rgba(90,70,35,.05);border-radius:20px}
+.q{padding:26px 30px}
+.q-num{width:28px;height:auto;margin-top:4px;padding:0;border-radius:0;background:none;justify-content:start;display:block;color:#a18b68;font-size:11px;font-weight:600}
+.q-head{gap:12px}
+.q h2{font-size:19px;font-weight:600;line-height:1.5}
+.q-titleline{gap:4px 8px}
+.q-type{font-size:11px;font-weight:500;color:#6c7d6c;background:none;border:0;padding:0;letter-spacing:.02em}
+.q-sub{margin:4px 0 15px;padding-left:40px;font-size:12.5px;line-height:1.8;color:var(--muted)}
+.q-body{padding-left:40px}
+.opt{border-radius:11px;padding:11px 12px;background:#fffdf9;font-size:13.5px}
+.q-card .q:last-of-type{border-bottom:0}
+.fill-line input,.fill-line textarea,.text-input{border-color:#dbcbb0;border-radius:10px;background:#fffdf8}
+.submit-area{padding:20px 30px 25px;background:#f8f2e5;border-top:1px solid #e6dac3}
+.submit-btn{border-radius:11px;box-shadow:none;border-color:#18352b;padding:13px 22px;font-weight:600}
+.submit-btn:hover{background:#2f5b49;transform:none}
+.submit-btn:active{transform:none;box-shadow:none}
+.submit-note{color:var(--muted);font-size:11.5px}
+.done{border-radius:20px;box-shadow:0 3px 0 rgba(90,70,35,.05);padding:44px 30px 38px}
+.done h2{font-size:28px;font-weight:600}
+.done p{font-size:13px}
+.done-actions .submit-btn{box-shadow:none}
+.btn-soft{border-radius:10px}
+.foot{border-top:1px solid #e1d5bd;margin-top:26px;padding-top:16px;font-size:11.5px}
+.form-msg{border-radius:10px}
+@media(max-width:680px){
+ .hero{padding:22px 18px 20px}
+ .q{padding:21px 15px}
+ .q-head{gap:9px}
+ .q-num{width:24px}
+ .q-sub{padding-left:33px}
+ .q-body{padding-left:0}
+ .q h2{font-size:18px}
+ .submit-area{padding:18px 15px 22px}
+ .done{padding:34px 18px 30px}
+ .done h2{font-size:24px}
+ .top-actions .back{padding:0 10px}
+ .top-actions .admin-link{padding:0 11px}
+}
+
 </style>
 </head>
 <body>
 <header class="top">
   <a class="brand" href="/" aria-label="东北小巴黎规划台首页">
     <span class="logo" aria-hidden="true">✦</span>
-    <span><b>东北小巴黎规划台</b><small>NEW FRIEND · ENTRY NOTES</small></span>
+    <span><b>东北小巴黎规划台</b><small>新人问卷</small></span>
   </a>
-  <a class="back" href="/">回规划台 ↗</a>
+  <div class="top-actions"><a class="back" href="/">回规划台 ↗</a><a class="admin-link" href="/?tab=questionnaires">管理台</a></div>
 </header>
 
 <main class="page">
   <section class="hero" aria-labelledby="pageTitle">
-    <div class="sticker" aria-hidden="true">NEW FRIEND<br>CHECK-IN</div>
     <p class="eyebrow">入场问卷 · <span>慢慢来，不赶时间</span></p>
     <h1 id="pageTitle">先认识一下，<br><em>再一起玩。</em></h1>
     <p class="lead">这不是考试，也没有标准答案。喜欢什么、想试试什么，照实选就好；拿不准的，选“都可以”也没问题。填完管理员会来看看，帮你在聚落里找个舒服的位置。</p>
-    <div class="meta"><span>约 3 分钟</span><span>不用登录</span><span>答案只给管理员看</span></div>
+    <p class="meta-line">约 3 分钟 · 不用登录 · 答案只给管理员看</p>
   </section>
 
-  <div class="rules-strip" aria-label="问卷小约定">
-    <span><b>随心选</b>没有对错</span>
-    <span><b>不公开</b>只有管理员会看到</span>
-    <span><b>没关系</b>选“否”或“没想好”也可以</span>
-  </div>
+  <p class="rules-strip">没有标准答案，选你顺手的就好 · 答案只给管理员看 · 选“否”或“没想好”也没关系</p>
 
   <form id="qForm" class="q-card" novalidate>
     <div id="formMsg" class="form-msg" role="alert" hidden style="margin:20px 30px 0"></div>
-
-    <section class="q" data-q="gameId">
-      <div class="q-head"><span class="q-num">00</span><div><div class="q-titleline"><h2>你的游戏 ID</h2><span class="q-type req">填空 · 必填</span></div><p class="q-sub">就是进游戏时，大家叫你的那个名字。</p></div></div>
-      <div class="q-body">
-        <input id="gameId" class="text-input" name="gameId" type="text" maxlength="24" autocomplete="off" spellcheck="false" placeholder="比如：xiaobai_233">
-        <p class="helper">2–24 个字符，可以用中英文、数字、下划线、点或连字符。</p>
-      </div>
-    </section>
-
-    <section class="q" data-q="likes">
-      <div class="q-head"><span class="q-num">01</span><div><div class="q-titleline"><h2>你在游戏里喜欢做什么？</h2><span class="q-type">多选</span></div><p class="q-sub">可以多选，全选也行。喜欢的事，不分大小。</p></div></div>
-      <div class="q-body">
-        <div class="opt-grid">
-          <label class="opt"><input type="checkbox" name="likes" value="盖房子 / 搭建筑"><span class="mark"></span><span>盖房子 / 搭建筑</span></label>
-          <label class="opt"><input type="checkbox" name="likes" value="种地 / 养殖"><span class="mark"></span><span>种地 / 养殖</span></label>
-          <label class="opt"><input type="checkbox" name="likes" value="挖矿 / 囤物资"><span class="mark"></span><span>挖矿 / 囤物资</span></label>
-          <label class="opt"><input type="checkbox" name="likes" value="跑图 / 探险"><span class="mark"></span><span>跑图 / 探险</span></label>
-          <label class="opt"><input type="checkbox" name="likes" value="做买卖 / 攒钱"><span class="mark"></span><span>做买卖 / 攒钱</span></label>
-          <label class="opt"><input type="checkbox" name="likes" value="红石 / 做装置"><span class="mark"></span><span>红石 / 做装置</span></label>
-          <label class="opt"><input type="checkbox" name="likes" value="张罗活动 / 交朋友"><span class="mark"></span><span>张罗活动 / 交朋友</span></label>
-          <label class="opt"><input type="checkbox" name="likes" value="当后勤 / 帮把手"><span class="mark"></span><span>当后勤 / 帮把手</span></label>
-          <label class="opt"><input type="checkbox" name="likes" value="打架 / PvP"><span class="mark"></span><span>打架 / PvP</span></label>
-          <label class="opt"><input type="checkbox" name="likes" value="其他，我自己说"><span class="mark"></span><span>其他，我自己说</span></label>
-        </div>
-        <div class="fill-line"><span>还有别的？</span><input id="likesOther" type="text" maxlength="100" placeholder="随手补一句（可留空）"></div>
-      </div>
-    </section>
-
-    <section class="q" data-q="roles">
-      <div class="q-head"><span class="q-num">02</span><div><div class="q-titleline"><h2>想在一个组织里胜任什么样的角色？</h2><span class="q-type">多选</span></div><p class="q-sub">可以多选。现在还不会也没关系，想试试就勾上。</p></div></div>
-      <div class="q-body">
-        <div class="opt-grid">
-          <label class="opt"><input type="checkbox" name="roles" value="规划师：画图、定方向"><span class="mark"></span><span>规划师：画图、定方向</span></label>
-          <label class="opt"><input type="checkbox" name="roles" value="建造师：动手盖起来"><span class="mark"></span><span>建造师：动手盖起来</span></label>
-          <label class="opt"><input type="checkbox" name="roles" value="资源管家：种田、挖矿"><span class="mark"></span><span>资源管家：种田、挖矿</span></label>
-          <label class="opt"><input type="checkbox" name="roles" value="外交官：对外联络"><span class="mark"></span><span>外交官：对外联络</span></label>
-          <label class="opt"><input type="checkbox" name="roles" value="活动策划：张罗大家玩"><span class="mark"></span><span>活动策划：张罗大家玩</span></label>
-          <label class="opt"><input type="checkbox" name="roles" value="账房先生：记账、算分红"><span class="mark"></span><span>账房先生：记账、算分红</span></label>
-          <label class="opt"><input type="checkbox" name="roles" value="秩序维护：定规矩、评理"><span class="mark"></span><span>秩序维护：定规矩、评理</span></label>
-          <label class="opt"><input type="checkbox" name="roles" value="新人导师：带带新朋友"><span class="mark"></span><span>新人导师：带带新朋友</span></label>
-          <label class="opt"><input type="checkbox" name="roles" value="探索者：去外面找新地方"><span class="mark"></span><span>探索者：去外面找新地方</span></label>
-          <label class="opt"><input type="checkbox" name="roles" value="我还没想好，先当吉祥物"><span class="mark"></span><span>我还没想好，先当吉祥物</span></label>
-        </div>
-        <div class="fill-line"><span>还有别的？</span><input id="rolesOther" type="text" maxlength="100" placeholder="比如：会修红石 / 会拍照（可留空）"></div>
-      </div>
-    </section>
-
-    <section class="q" data-q="civ">
-      <div class="q-head"><span class="q-num">03</span><div><div class="q-titleline"><h2>之前有没有玩过文明模拟？喜欢或希望它是什么样的？</h2><span class="q-type">选一个，可补充</span></div><p class="q-sub">选最接近的一项就好；下面还可以补一句自己的小愿望。</p></div></div>
-      <div class="q-body">
-        <div class="opt-grid cols-1">
-          <label class="opt"><input type="radio" name="civ" value="没玩过，但有点好奇"><span class="mark"></span><span>没玩过，但有点好奇</span></label>
-          <label class="opt"><input type="radio" name="civ" value="玩过一点，还在摸索"><span class="mark"></span><span>玩过一点，还在摸索</span></label>
-          <label class="opt"><input type="radio" name="civ" value="玩过，喜欢慢慢把小聚落养大"><span class="mark"></span><span>玩过，喜欢慢慢把小聚落养大</span></label>
-          <label class="opt"><input type="radio" name="civ" value="玩过，喜欢热热闹闹一起协作"><span class="mark"></span><span>玩过，喜欢热热闹闹一起协作</span></label>
-          <label class="opt"><input type="radio" name="civ" value="玩过，喜欢研究规则、分工和经营"><span class="mark"></span><span>玩过，喜欢研究规则、分工和经营</span></label>
-          <label class="opt"><input type="radio" name="civ" value="玩过，更喜欢自由自在"><span class="mark"></span><span>玩过，更喜欢自由自在</span></label>
-          <label class="opt"><input type="radio" name="civ" value="其他，我自己说"><span class="mark"></span><span>其他，我自己说</span></label>
-        </div>
-        <div class="fill-line"><span>想补充？</span><textarea id="civExtra" maxlength="240" rows="2" placeholder="比如：最喜欢的文明模拟瞬间，或者你希望这里变成什么样（可留空）"></textarea></div>
-      </div>
-    </section>
-
-    <section class="q" data-q="social">
-      <div class="q-head"><span class="q-num">04</span><div><div class="q-titleline"><h2>喜欢什么样的相处方式？</h2><span class="q-type">单选</span></div><p class="q-sub">平时更习惯怎么和大家待在一起？选一个最像你的。</p></div></div>
-      <div class="q-body">
-        <div class="opt-grid cols-1">
-          <label class="opt"><input type="radio" name="social" value="慢慢熟起来，先互相打个招呼"><span class="mark"></span><span>慢慢熟起来，先互相打个招呼</span></label>
-          <label class="opt"><input type="radio" name="social" value="热热闹闹的，随时能搭上话"><span class="mark"></span><span>热热闹闹的，随时能搭上话</span></label>
-          <label class="opt"><input type="radio" name="social" value="各忙各的，需要时互相搭把手"><span class="mark"></span><span>各忙各的，需要时互相搭把手</span></label>
-          <label class="opt"><input type="radio" name="social" value="先把规矩说清楚，按约定来"><span class="mark"></span><span>先把规矩说清楚，按约定来</span></label>
-          <label class="opt"><input type="radio" name="social" value="随缘，碰到就聊两句"><span class="mark"></span><span>随缘，碰到就聊两句</span></label>
-          <label class="opt"><input type="radio" name="social" value="其他，我自己说"><span class="mark"></span><span>其他，我自己说</span></label>
-        </div>
-        <div class="fill-line"><span>相处小备注</span><input id="socialExtra" type="text" maxlength="160" placeholder="比如：上线时间比较晚 / 喜欢安静地种田（可留空）"></div>
-      </div>
-    </section>
-
-    <section class="q" data-q="pvp">
-      <div class="q-head"><span class="q-num">05</span><div><div class="q-titleline"><h2>更喜欢 PvP 一点，还是 PvE 一点？</h2><span class="q-type">单选</span></div><p class="q-sub">选更接近你的那个就好，没有标准答案。</p></div></div>
-      <div class="q-body">
-        <div class="opt-grid">
-          <label class="opt"><input type="radio" name="pvp" value="偏 PvE 一点：一起盖、一起过日子"><span class="mark"></span><span>偏 PvE 一点：一起盖、一起过日子</span></label>
-          <label class="opt"><input type="radio" name="pvp" value="偏 PvP 一点：有输有赢才带劲"><span class="mark"></span><span>偏 PvP 一点：有输有赢才带劲</span></label>
-          <label class="opt"><input type="radio" name="pvp" value="都可以，看伙伴和当时的氛围"><span class="mark"></span><span>都可以，看伙伴和当时的氛围</span></label>
-          <label class="opt"><input type="radio" name="pvp" value="随大流，大家选什么我都可以"><span class="mark"></span><span>随大流，大家选什么我都可以</span></label>
-        </div>
-      </div>
-    </section>
-
-    <section class="q" data-q="rules">
-      <div class="q-head"><span class="q-num">06</span><div><div class="q-titleline"><h2>是否会遵循组织的一些规则和守则？</h2><span class="q-type">是 / 否</span></div><p class="q-sub">诚实选就好。选“否”也没关系，我们还是可以坐下来聊聊。</p></div></div>
-      <div class="q-body">
-        <div class="opt-grid yesno">
-          <label class="opt"><input type="radio" name="rules" value="是，愿意一起守规矩"><span class="mark"></span><span><b>是</b><small>愿意一起守规矩</small></span></label>
-          <label class="opt"><input type="radio" name="rules" value="否，我还想再想想"><span class="mark"></span><span><b>否</b><small>我还想再想想</small></span></label>
-        </div>
-      </div>
-    </section>
-
+    <div id="qSections" aria-live="polite"><div class="q-loading">正在把题目摆好…</div></div>
     <div class="submit-area">
       <div class="submit-row">
-        <button class="submit-btn" id="submitBtn" type="submit">交卷啦，给管理员看看 <span aria-hidden="true">→</span></button>
+        <button class="submit-btn" id="submitBtn" type="submit" disabled>交卷啦，给管理员看看 <span aria-hidden="true">→</span></button>
         <span class="submit-note">不用完美，真实一点就好。</span>
       </div>
     </div>
   </form>
 
   <section id="doneView" class="done" hidden>
-    <div class="done-stamp" aria-hidden="true">✓</div>
-    <p class="eyebrow">RECEIVED · 已收到</p>
-    <h2>收到啦，谢谢你认真回答！</h2>
+    <p class="eyebrow">已提交</p>
+    <h2>收到啦，谢谢你的认真回答。</h2>
     <p>管理员会翻一翻你的问卷，过一阵会来找你。接下来可以在聚落里随便逛逛，看看大家在忙什么；也可以先回规划台看看地图。</p>
     <div class="done-actions">
       <a class="submit-btn" href="/">回规划台</a>
@@ -299,28 +252,23 @@ button{cursor:pointer}
 
   <footer class="foot">
     <span>东北小巴黎规划台 · 新人问卷 · 答案只给管理员看</span>
-    <button class="review-toggle" id="openReview" type="button">管理员看这里 · 审核答卷 →</button>
   </footer>
 
-  <section id="reviewZone" class="review-zone" aria-labelledby="rvTitle" hidden>
-    <div class="rv-head">
-      <div><p class="eyebrow">ADMIN · REVIEW DESK</p><h2 id="rvTitle">新人问卷审核</h2></div>
-      <button class="rv-close" id="closeReview" type="button">收起</button>
-    </div>
-    <p class="rv-desc">这里只有管理员能看到。看过之后可以标记「通过」或「先聊聊」；账号仍去规划台的「账号」里统一开通。</p>
-    <div id="rvMsg" class="rv-msg" role="status">管理员看这里。</div>
-    <div id="rvFilters" class="rv-filters" hidden></div>
-    <div id="rvList"></div>
-  </section>
+
 </main>
 
 <script>
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
-  var form = $("qForm"), done = $("doneView"), msg = $("formMsg");
-  var reviewZone = $("reviewZone");
-  var rv = { items: [], counts: {}, filter: "all", loaded: false };
+  var form = $("qForm"), done = $("doneView"), msg = $("formMsg"), qSections = $("qSections");
+  var QUESTIONS = [];
+  var EXTRAS = {
+    likes: { id: "likesOther", kind: "input", label: "还有别的？", placeholder: "随手补一句（可留空）", max: 100 },
+    roles: { id: "rolesOther", kind: "input", label: "还有别的？", placeholder: "比如：会修红石 / 会拍照（可留空）", max: 100 },
+    civ: { id: "civExtra", kind: "textarea", label: "想补充？", placeholder: "比如：最喜欢的文明模拟瞬间，或者你希望这里变成什么样（可留空）", max: 240 },
+    social: { id: "socialExtra", kind: "input", label: "相处小备注", placeholder: "比如：上线时间比较晚 / 喜欢安静地种田（可留空）", max: 160 }
+  };
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -346,16 +294,64 @@ button{cursor:pointer}
   }
   function validate() {
     clearErrors();
+    if (!QUESTIONS.length) { msg.textContent = "题目还没加载好，稍等一下再试。"; msg.hidden = false; return false; }
     var gid = $("gameId").value.trim();
     if (!gid) return fail("gameId", "第 00 题：先告诉我你的游戏 ID 吧。");
     if (gid.length < 2 || gid.length > 24 || !/^[\p{L}\p{N}_.-]+$/u.test(gid)) return fail("gameId", "第 00 题：游戏 ID 要 2–24 个字符，可以用中英文、数字、下划线、点或连字符。");
-    if (!chosen("likes").length) return fail("likes", "第 01 题：至少选一个你在游戏里喜欢做的事（可以多选）。");
-    if (!chosen("roles").length) return fail("roles", "第 02 题：至少选一个想尝试的角色（可以多选）；还没想好也可以选「先当吉祥物」。");
-    if (!chosen("civ").length) return fail("civ", "第 03 题：选一个最接近你的文明模拟想法吧。");
-    if (!chosen("social").length) return fail("social", "第 04 题：选一个你喜欢的相处方式吧。");
-    if (!chosen("pvp").length) return fail("pvp", "第 05 题：告诉我你更偏 PvP 还是 PvE 一点？");
-    if (!chosen("rules").length) return fail("rules", "第 06 题：选「是」或「否」都可以，诚实就好。");
+    for (var i = 0; i < QUESTIONS.length; i++) {
+      var q = QUESTIONS[i];
+      if (q.kind === "text") continue;
+      if (!chosen(q.id).length) return fail(q.id, "第 " + String(i).padStart(2, "0") + " 题：" + (q.kind === "multi" ? "至少选一个选项。" : "选一个选项。"));
+    }
     return true;
+  }
+  function badgeFor(q) {
+    if (q.kind === "text") return "填空 · 必填";
+    if (q.kind === "multi") return "多选";
+    if (q.id === "civ") return "选一个，可补充";
+    if (q.id === "rules") return "是 / 否";
+    return "单选";
+  }
+  function extraHtml(id) {
+    var e = EXTRAS[id]; if (!e) return "";
+    var field = e.kind === "textarea"
+      ? '<textarea id="' + e.id + '" maxlength="' + e.max + '" rows="2" placeholder="' + esc(e.placeholder) + '"></textarea>'
+      : '<input id="' + e.id + '" type="text" maxlength="' + e.max + '" placeholder="' + esc(e.placeholder) + '">';
+    return '<div class="fill-line"><span>' + esc(e.label) + '</span>' + field + '</div>';
+  }
+  function questionHtml(q, i) {
+    var num = String(i).padStart(2, "0");
+    var body;
+    if (q.kind === "text") {
+      body = '<input id="gameId" class="text-input" name="gameId" type="text" maxlength="24" autocomplete="off" spellcheck="false" placeholder="' + esc(q.placeholder || "比如：xiaobai_233") + '">' +
+        '<p class="helper">2–24 个字符，可以用中英文、数字、下划线、点或连字符。</p>';
+    } else {
+      var kind = q.kind === "multi" ? "checkbox" : "radio";
+      var layout = (q.id === "civ" || q.id === "social") ? " cols-1" : (q.id === "rules" ? " yesno" : "");
+      var opts = (q.options || []).map(function (o) {
+        return '<label class="opt"><input type="' + kind + '" name="' + esc(q.id) + '" value="' + esc(o) + '"><span class="mark"></span><span>' + esc(o) + '</span></label>';
+      }).join("");
+      body = '<div class="opt-grid' + layout + '">' + opts + '</div>' + extraHtml(q.id);
+    }
+    return '<section class="q" data-q="' + esc(q.id) + '">' +
+      '<div class="q-head"><span class="q-num">' + num + '</span><div><div class="q-titleline"><h2>' + esc(q.title) + '</h2><span class="q-type' + (q.kind === "text" ? " req" : "") + '">' + badgeFor(q) + '</span></div>' +
+      (q.hint ? '<p class="q-sub">' + esc(q.hint) + '</p>' : '') + '</div></div>' +
+      '<div class="q-body">' + body + '</div></section>';
+  }
+  function loadQuestions() {
+    var btn = $("submitBtn"); btn.disabled = true;
+    fetch("/api/questionnaire", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || !j.ok || !Array.isArray(j.questions)) throw new Error("题库暂时读不到");
+        QUESTIONS = j.questions;
+        qSections.innerHTML = QUESTIONS.map(questionHtml).join("");
+        btn.disabled = false;
+      })
+      .catch(function (e) {
+        qSections.innerHTML = '<div class="q-loading">题目没加载出来：' + esc(e.message || "请刷新再试试") + '</div>';
+        btn.disabled = true;
+      });
   }
 
   form.addEventListener("submit", function (e) {
@@ -391,102 +387,9 @@ button{cursor:pointer}
     try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {}
   });
 
-  function statusLabel(s) { return s === "approved" ? "已通过" : s === "chat" ? "先聊聊" : "待看"; }
-  function fmtTime(iso) {
-    try { return new Date(iso).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }); }
-    catch (e) { return String(iso || ""); }
-  }
-  function answerRows(a) {
-    if (!a) return "";
-    var ex = function (t) { return t ? '<span class="rv-extra">补充：' + esc(t) + "</span>" : ""; };
-    return "" +
-      '<div class="rv-row"><span class="rk">喜欢做的事</span><p>' + esc((a.likes || []).join("、")) + ex(a.likesOther) + "</p></div>" +
-      '<div class="rv-row"><span class="rk">想尝试的角色</span><p>' + esc((a.roles || []).join("、")) + ex(a.rolesOther) + "</p></div>" +
-      '<div class="rv-row"><span class="rk">文明模拟</span><p>' + esc(a.civ || "") + ex(a.civExtra) + "</p></div>" +
-      '<div class="rv-row"><span class="rk">相处方式</span><p>' + esc(a.social || "") + ex(a.socialExtra) + "</p></div>" +
-      '<div class="rv-row"><span class="rk">PvP / PvE</span><p>' + esc(a.pvp || "") + "</p></div>" +
-      '<div class="rv-row"><span class="rk">守则</span><p>' + esc(a.rules || "") + "</p></div>";
-  }
-  function cardHtml(it) {
-    var status = it.status || "pending";
-    var st = it.status || "pending";
-    return '<article class="review-card rv-card" data-rid="' + esc(it.id) + '">' +
-      '<div class="rv-top"><div><b class="rv-id">' + esc(it.gameId) + '</b><span class="rv-badge ' + esc(status) + '">' + esc(statusLabel(status)) + '</span></div><time>' + esc(fmtTime(it.createdAt)) + '</time></div>' +
-      '<div class="rv-answers">' + answerRows(it.answers) + '</div>' +
-      '<textarea class="rv-note" maxlength="200" placeholder="留一句备注（可留空）">' + esc(it.reviewNote || "") + '</textarea>' +
-      '<div class="rv-actions">' +
-        '<button type="button" class="rv-btn ok' + (st === "approved" ? " is-current" : "") + '" data-rid="' + esc(it.id) + '" data-status="approved">通过</button>' +
-        '<button type="button" class="rv-btn chat' + (st === "chat" ? " is-current" : "") + '" data-rid="' + esc(it.id) + '" data-status="chat">先聊聊</button>' +
-        '<button type="button" class="rv-btn' + (st === "pending" ? " is-current" : "") + '" data-rid="' + esc(it.id) + '" data-status="pending">放回待看</button>' +
-      '</div></article>';
-  }
-  function renderFilters() {
-    var box = $("rvFilters");
-    var counts = rv.counts || {};
-    if (!rv.items.length) { box.hidden = true; return; }
-    box.hidden = false;
-    var views = [["all", "全部", counts.total || rv.items.length], ["pending", "待看", counts.pending || 0], ["approved", "已通过", counts.approved || 0], ["chat", "先聊聊", counts.chat || 0]];
-    box.innerHTML = views.map(function (v) {
-      return '<button type="button" class="rv-filter' + (rv.filter === v[0] ? " is-active" : "") + '" data-filter="' + v[0] + '">' + v[1] + ' <span>' + v[2] + '</span></button>';
-    }).join("");
-  }
-  function renderReviewList() {
-    var list = $("rvList");
-    if (!rv.items.length) { list.innerHTML = '<div class="rv-msg">还没有人交卷。等第一位新朋友来填吧。</div>'; return; }
-    var arr = rv.filter === "all" ? rv.items : rv.items.filter(function (x) { return (x.status || "pending") === rv.filter; });
-    list.innerHTML = arr.length ? arr.map(cardHtml).join("") : '<div class="rv-msg">这个分类里暂时没有问卷。</div>';
-  }
-  function showLocked(s) {
-    $("rvFilters").hidden = true; $("rvList").innerHTML = "";
-    $("rvMsg").innerHTML = '这里的答卷只给管理员看。请先在 <a href="/">规划台</a> 用管理员账号登录，然后再回到这个页面点「管理员看这里」。<br>' + (s === 403 ? '当前账号不是管理员。' : '');
-  }
-  function loadReview() {
-    $("rvMsg").textContent = "正在翻小本本…"; $("rvFilters").hidden = true; $("rvList").innerHTML = "";
-    fetch("/api/questionnaires", { cache: "no-store", credentials: "same-origin" })
-      .then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); })
-      .then(function (x) {
-        if (x.s === 401 || x.s === 403) { showLocked(x.s); return; }
-        if (!x.j || !x.j.ok) throw new Error((x.j && x.j.error) || "读不到问卷列表");
-        rv.items = x.j.items || []; rv.counts = x.j.counts || {}; rv.loaded = true;
-        $("rvMsg").textContent = "一共 " + rv.items.length + " 份问卷。慢慢看，不着急。";
-        renderFilters(); renderReviewList();
-      })
-      .catch(function (e) { $("rvMsg").textContent = "读取失败：" + (e.message || "请稍后再试"); });
-  }
-  function openReview() {
-    reviewZone.hidden = false;
-    try { history.replaceState(null, "", "#review"); } catch (e) {}
-    try { reviewZone.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
-    loadReview();
-  }
-  $("openReview").addEventListener("click", function (e) { e.preventDefault(); openReview(); });
-  $("closeReview").addEventListener("click", function () { reviewZone.hidden = true; try { history.replaceState(null, "", location.pathname); } catch (e) {} });
-  $("rvFilters").addEventListener("click", function (e) {
-    var b = e.target.closest ? e.target.closest("[data-filter]") : null;
-    if (!b) return; rv.filter = b.getAttribute("data-filter"); renderFilters(); renderReviewList();
-  });
-  $("rvList").addEventListener("click", function (e) {
-    var b = e.target.closest ? e.target.closest("button[data-status]") : null;
-    if (!b) return;
-    var card = b.closest(".review-card"); if (!card) return;
-    var id = b.getAttribute("data-rid"), status = b.getAttribute("data-status");
-    var note = (card.querySelector(".rv-note") || {}).value || "";
-    b.disabled = true;
-    fetch("/api/questionnaires/" + encodeURIComponent(id) + "/review", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: status, note: note.trim() })
-    }).then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); })
-      .then(function (x) {
-        if (!x.j || !x.j.ok) throw new Error((x.j && x.j.error) || "没记上，再试一次");
-        for (var i = 0; i < rv.items.length; i++) if (rv.items[i].id === x.j.item.id) rv.items[i] = x.j.item;
-        rv.counts = x.j.counts || rv.counts;
-        $("rvMsg").textContent = "记好啦：" + x.j.item.gameId + " → " + statusLabel(x.j.item.status);
-        renderFilters(); renderReviewList();
-      }).catch(function (err) { $("rvMsg").textContent = err.message || "没记上，再试一次"; b.disabled = false; });
-  });
-
-  if (location.hash === "#review") setTimeout(openReview, 0);
+  loadQuestions();
 })();
 </script>
+
 </body>
 </html>

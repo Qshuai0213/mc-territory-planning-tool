@@ -52,6 +52,10 @@ let itemDialogImageFile = null, itemDialogImageObjectUrl = '', detailImageTarget
 let noteCtx = null;
 let currentHoverMap = null;
 let gridVisible = true;
+const QN_REVIEW_LABEL = { pending: '待看', approved: '已通过', chat: '先聊聊' };
+const QN_REVIEW_KEYS = ['pending', 'approved', 'chat'];
+const QN_EXTRA_KEYS = { likes: 'likesOther', roles: 'rolesOther', civ: 'civExtra', social: 'socialExtra' };
+let qReview = { loaded: false, loading: false, error: '', items: [], counts: {}, statuses: {}, schema: [], filter: 'all' };
 
 /* 图例类别专属 SVG 图标（同一套路径也用于画布图钉） */
 const LEGEND_ICONS = {
@@ -216,7 +220,7 @@ function setSyncState(kind, text) {
 
 /* ————————————————————— 状态切换 & 侧栏列表 ————————————————————— */
 function ensureTab() {
-  if (isAdmin()) { if (activeTab !== 'queue' && activeTab !== 'all' && activeTab !== 'accounts') activeTab = 'queue'; }
+  if (isAdmin()) { if (activeTab !== 'queue' && activeTab !== 'all' && activeTab !== 'accounts' && activeTab !== 'questionnaires') activeTab = 'queue'; }
   else if (activeTab !== 'all' && activeTab !== 'mine') activeTab = 'all';
 }
 function queueCount() { return server.items.filter(function (i) { return i.status === 'pending' || i.status === 'acceptance_pending'; }).length; }
@@ -249,7 +253,7 @@ function tabBtnHtml(value, label, count) {
   return '<button type="button" class="side-tab' + (activeTab === value ? ' is-active' : '') + '" data-tab="' + value + '">' + label + ' <span class="tab-n">' + count + '</span></button>';
 }
 function adminTabsHtml() {
-  return tabBtnHtml('queue', '待我处理', queueCount()) + tabBtnHtml('all', '全部事项', server.items.length) + tabBtnHtml('accounts', '账号', server.users.length) + '<a class="side-tab" href="/questionnaire.html#review" target="_blank" rel="noopener" style="text-decoration:none" title="查看新人问卷并审核">新人问卷 ↗</a>';
+  return tabBtnHtml('queue', '待我处理', queueCount()) + tabBtnHtml('all', '全部事项', server.items.length) + tabBtnHtml('accounts', '账号', server.users.length) + tabBtnHtml('questionnaires', '新人问卷', qReview.loaded ? (qReview.counts.total || qReview.items.length || 0) : '···');
 }
 
 function renderAccounts() {
@@ -283,10 +287,104 @@ function renderAccounts() {
   byId('sidebarBody').innerHTML = html;
 }
 
+function qnFieldsHtml(it) {
+  const a = it.answers || {};
+  let h = '';
+  (qReview.schema || []).forEach(function (q, i) {
+    if (q.kind === 'text') return;
+    const val = Array.isArray(a[q.id]) ? a[q.id].join('、') : (a[q.id] || '');
+    const extra = a[QN_EXTRA_KEYS[q.id] || ''] || '';
+    h += '<div class="qn-field"><div class="qn-label"><span>' + String(i).padStart(2, '0') + '</span>' + esc(q.title) + '</div><div class="qn-value">' +
+      (val ? esc(val) : '<span class="qn-missing">未填写</span>') +
+      (extra ? '<span class="qn-extra">补充：' + esc(extra) + '</span>' : '') + '</div></div>';
+  });
+  return h;
+}
+function renderQuestionnaires() {
+  const A = qReview;
+  let html = '<div class="side-head"><div><div class="eyebrow">NEWCOMER FORMS</div><h2>新人问卷</h2></div></div>';
+  html += '<div class="side-tabs">' + adminTabsHtml() + '</div>';
+  html += '<p class="side-desc">看看新人怎么答的。点游戏 ID 展开全部回答，可以在下面留备注、改审核状态。</p>';
+  html += '<div class="qn-tools"><button type="button" class="btn-act" data-qrefresh>刷新</button><a class="qn-edit-link" href="/questionnaire-admin.html#questions" target="_blank" rel="noopener">编辑题目 ↗</a></div>';
+  if (!A.loaded || A.loading) {
+    html += '<div class="empty-note"><h3>' + (A.loading ? '正在读入问卷…' : '还没有读取问卷') + '</h3></div>';
+    byId('sidebarBody').innerHTML = html; return;
+  }
+  if (A.error) {
+    html += '<div class="empty-note"><h3>问卷没读出来</h3>' + esc(A.error) + '</div>';
+    byId('sidebarBody').innerHTML = html; return;
+  }
+  const counts = A.counts || {};
+  const filters = [['all', '全部', counts.total || A.items.length], ['pending', '待看', counts.pending || 0], ['approved', '已通过', counts.approved || 0], ['chat', '先聊聊', counts.chat || 0]];
+  html += '<div class="qn-filters">' + filters.map(function (f) {
+    return '<button type="button" class="qn-filter' + (A.filter === f[0] ? ' is-active' : '') + '" data-qfilter="' + f[0] + '" aria-pressed="' + (A.filter === f[0] ? 'true' : 'false') + '">' + f[1] + ' <span>' + f[2] + '</span></button>';
+  }).join('') + '</div>';
+  const arr = A.items.filter(function (it) { return A.filter === 'all' || (it.status || 'pending') === A.filter; });
+  if (!arr.length) {
+    html += '<div class="empty-note"><h3>' + (A.items.length ? '这个分类里没有问卷' : '还没有人交问卷') + '</h3>' + (A.items.length ? '换个分类看看，或点「刷新」重新读取。' : '新人填写问卷后会出现在这里。') + '</div>';
+  } else {
+    html += '<div class="qn-list">';
+    arr.forEach(function (it) {
+      const s = it.status || 'pending';
+      const lab = (A.statuses && A.statuses[s]) || QN_REVIEW_LABEL[s] || s;
+      html += '<details class="qn-card" data-rid="' + esc(it.id) + '"><summary class="qn-summary"><span class="qn-id">' + esc(it.gameId) + '</span><span class="qn-badge qn-' + esc(s) + '">' + esc(lab) + '</span><span class="qn-time">' + esc(fmtDateTime(it.createdAt)) + '</span></summary><div class="qn-body">' +
+        '<div class="qn-fields">' + qnFieldsHtml(it) + '</div>' +
+        '<label class="qn-note"><span>备注</span><input type="text" maxlength="200" data-qnote value="' + esc(it.reviewNote || '') + '" placeholder="可留空"></label>' +
+        '<div class="qn-actions">' + QN_REVIEW_KEYS.map(function (k) {
+          return '<button type="button" class="btn-act qn-review-btn' + (k === s ? ' is-current' : '') + '" data-qreview="' + k + '" data-rid="' + esc(it.id) + '" aria-pressed="' + (k === s ? 'true' : 'false') + '">' + esc((A.statuses && A.statuses[k]) || QN_REVIEW_LABEL[k] || k) + '</button>';
+        }).join('') + '</div>' +
+        (it.reviewedAt ? '<div class="qn-reviewed">上次标记：' + esc(it.reviewedBy || '管理员') + ' · ' + esc(fmtDateTime(it.reviewedAt)) + '</div>' : '') +
+        '</div></details>';
+    });
+    html += '</div>';
+  }
+  html += '<p class="side-tip">审核状态不会自动开通账号；账号仍去「账号」里统一开通。</p>';
+  byId('sidebarBody').innerHTML = html;
+}
+function loadQuestionnaireReview(force) {
+  if (!isAdmin()) return;
+  if (qReview.loading) return;
+  qReview.loading = true;
+  Promise.all([api('/questionnaires'), api('/questionnaire')]).then(function (res) {
+    const d = res[0] || {}, s = res[1] || {};
+    qReview.items = Array.isArray(d.items) ? d.items : [];
+    qReview.counts = d.counts || {};
+    qReview.statuses = d.statuses || {};
+    qReview.schema = Array.isArray(s.questions) ? s.questions : [];
+    qReview.loaded = true;
+    qReview.error = '';
+  }).catch(function (err) {
+    qReview.loaded = true;
+    qReview.error = (err && err.message) || '读取失败';
+  }).then(function () {
+    qReview.loading = false;
+    if (isAdmin() && !selectedId) renderSidebar();
+  });
+}
+async function applyQuestionnaireReview(id, status, btn) {
+  if (!isAdmin() || !id) return;
+  const card = btn && btn.closest ? btn.closest('.qn-card') : null;
+  const noteEl = card ? card.querySelector('[data-qnote]') : null;
+  if (btn) btn.disabled = true;
+  try {
+    const d = await api('/questionnaires/' + encodeURIComponent(id) + '/review', { method: 'POST', body: { status: status, note: noteEl ? noteEl.value.trim() : '' } });
+    if (d && d.item) {
+      for (let i = 0; i < qReview.items.length; i++) if (qReview.items[i].id === id) qReview.items[i] = d.item;
+    }
+    qReview.counts = d.counts || qReview.counts;
+    renderSidebar();
+    showToast('问卷已标记为「' + ((qReview.statuses && qReview.statuses[status]) || QN_REVIEW_LABEL[status] || status) + '」');
+  } catch (err) {
+    if (btn) btn.disabled = false;
+    showToast(err.message || '审核状态没保存上', true);
+  }
+}
+
 function renderList() {
   const admin = isAdmin();
   const guest = !admin && isGuest();
   if (admin && activeTab === 'accounts') { renderAccounts(); return; }
+  if (admin && activeTab === 'questionnaires') { renderQuestionnaires(); return; }
   const items = listForTab();
   let html = '<div class="side-head"><div><div class="eyebrow">' + (admin ? 'REVIEW DESK' : (guest ? 'READ ONLY' : 'PLANNING NOTES')) + '</div><h2>' + (admin ? '审批与验收' : (guest ? '规划概览' : '规划清单')) + '</h2></div></div>';
   if (admin) {
@@ -2197,13 +2295,19 @@ async function onDetailAction(act, btn) {
 /* ————————————————————— 弹窗 / 侧栏 / 指针事件 ————————————————————— */
 function onSidebarClick(e) {
   const tabEl = e.target.closest ? e.target.closest('[data-tab]') : null;
-  if (tabEl) { activeTab = tabEl.dataset.tab; selectedId = null; ensureTab(); renderSidebar(); scrollSidebarTop(); scheduleOverlay(); updateCursor(currentHoverMap); return; }
+  if (tabEl) { activeTab = tabEl.dataset.tab; selectedId = null; ensureTab(); if (activeTab === 'questionnaires') loadQuestionnaireReview(true); renderSidebar(); scrollSidebarTop(); scheduleOverlay(); updateCursor(currentHoverMap); return; }
   const accountBtn = e.target.closest ? e.target.closest('[data-account-action]') : null;
   if (accountBtn) {
     if (accountBtn.dataset.accountAction === 'new') openCreateAccountDialog();
     else if (accountBtn.dataset.accountAction === 'reset') openResetAccountDialog(accountBtn.dataset.userId);
     return;
   }
+  const qFilterEl = e.target.closest ? e.target.closest('[data-qfilter]') : null;
+  if (qFilterEl) { qReview.filter = qFilterEl.dataset.qfilter || 'all'; renderSidebar(); scrollSidebarTop(); return; }
+  const qRefreshEl = e.target.closest ? e.target.closest('[data-qrefresh]') : null;
+  if (qRefreshEl) { loadQuestionnaireReview(true); return; }
+  const qReviewEl = e.target.closest ? e.target.closest('[data-qreview]') : null;
+  if (qReviewEl) { applyQuestionnaireReview(qReviewEl.dataset.rid, qReviewEl.dataset.qreview, qReviewEl); return; }
   const legendEditEl = e.target.closest ? e.target.closest('[data-action="legend-edit"]') : null;
   if (legendEditEl) { openLegendDialog(); return; }
   const viewImageEl = e.target.closest ? e.target.closest('[data-action="view-image"]') : null;
@@ -2585,9 +2689,11 @@ async function enterApp(st, resetTab) {
   if (resetTab) {
     selectedId = null; roadDraft = null; areaDraft = null; zoneResizeDrag = null; measureDraft = null; measureResult = null; currentTool = 'pan';
     activeTab = st.me.role === 'admin' ? 'queue' : 'all';
+    if (st.me.role === 'admin') { try { if ((new URLSearchParams(location.search).get('tab') || '') === 'questionnaires') activeTab = 'questionnaires'; } catch (e) {} }
     clearUndoHistory();
   }
   applyServerState(st, { resetTab: false });
+  if (isAdmin()) loadQuestionnaireReview(true);
   try { await ensureMap(); } catch (err) { showToast('地图底图加载失败：' + (err.message || err), true); }
   updateViewUI(); updateOptionsBar(); syncToolButtons(); renderSidebar(); scheduleOverlay(); scheduleRender(); updateCursor(currentHoverMap);
   markSynced(); startPolling();

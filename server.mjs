@@ -111,14 +111,16 @@ function saveData() {
 }
 function nowIso() { return new Date().toISOString(); }
 const QUESTIONNAIRE_FILE = path.join(DATA_DIR, 'questionnaires.json');
-const QN_OPTIONS = {
-  likes: ['盖房子 / 搭建筑','种地 / 养殖','挖矿 / 囤物资','跑图 / 探险','做买卖 / 攒钱','红石 / 做装置','张罗活动 / 交朋友','当后勤 / 帮把手','打架 / PvP','其他，我自己说'],
-  roles: ['规划师：画图、定方向','建造师：动手盖起来','资源管家：种田、挖矿','外交官：对外联络','活动策划：张罗大家玩','账房先生：记账、算分红','秩序维护：定规矩、评理','新人导师：带带新朋友','探索者：去外面找新地方','我还没想好，先当吉祥物'],
-  civ: ['没玩过，但有点好奇','玩过一点，还在摸索','玩过，喜欢慢慢把小聚落养大','玩过，喜欢热热闹闹一起协作','玩过，喜欢研究规则、分工和经营','玩过，更喜欢自由自在','其他，我自己说'],
-  social: ['慢慢熟起来，先互相打个招呼','热热闹闹的，随时能搭上话','各忙各的，需要时互相搭把手','先把规矩说清楚，按约定来','随缘，碰到就聊两句','其他，我自己说'],
-  pvp: ['偏 PvE 一点：一起盖、一起过日子','偏 PvP 一点：有输有赢才带劲','都可以，看伙伴和当时的氛围','随大流，大家选什么我都可以'],
-  rules: ['是，愿意一起守规矩','否，我还想再想想']
-};
+const QUESTIONNAIRE_SCHEMA_FILE = path.join(DATA_DIR, 'questionnaire-schema.json');
+const QN_DEFAULT_QUESTIONS = [
+  { id: 'gameId', kind: 'text', title: '你的游戏 ID', hint: '就是进游戏时，大家叫你的那个名字。', placeholder: '比如：xiaobai_233' },
+  { id: 'likes', kind: 'multi', title: '你在游戏里喜欢做什么？', hint: '可以多选，全选也行。喜欢的事，不分大小。', options: ['盖房子 / 搭建筑','种地 / 养殖','挖矿 / 囤物资','跑图 / 探险','做买卖 / 攒钱','红石 / 做装置','张罗活动 / 交朋友','当后勤 / 帮把手','打架 / PvP','其他，我自己说'] },
+  { id: 'roles', kind: 'multi', title: '想在一个组织里胜任什么样的角色？', hint: '可以多选。现在还不会也没关系，想试试就勾上。', options: ['规划师：画图、定方向','建造师：动手盖起来','资源管家：种田、挖矿','外交官：对外联络','活动策划：张罗大家玩','账房先生：记账、算分红','秩序维护：定规矩、评理','新人导师：带带新朋友','探索者：去外面找新地方','我还没想好，先当吉祥物'] },
+  { id: 'civ', kind: 'single', title: '之前有没有玩过文明模拟？喜欢或希望它是什么样的？', hint: '选最接近的一项就好；下面还可以补一句自己的小愿望。', options: ['没玩过，但有点好奇','玩过一点，还在摸索','玩过，喜欢慢慢把小聚落养大','玩过，喜欢热热闹闹一起协作','玩过，喜欢研究规则、分工和经营','玩过，更喜欢自由自在','其他，我自己说'] },
+  { id: 'social', kind: 'single', title: '喜欢什么样的相处方式？', hint: '平时更习惯怎么和大家待在一起？选一个最像你的。', options: ['慢慢熟起来，先互相打个招呼','热热闹闹的，随时能搭上话','各忙各的，需要时互相搭把手','先把规矩说清楚，按约定来','随缘，碰到就聊两句','其他，我自己说'] },
+  { id: 'pvp', kind: 'single', title: '更喜欢 PvP 一点，还是 PvE 一点？', hint: '选更接近你的那个就好，没有标准答案。', options: ['偏 PvE 一点：一起盖、一起过日子','偏 PvP 一点：有输有赢才带劲','都可以，看伙伴和当时的氛围','随大流，大家选什么我都可以'] },
+  { id: 'rules', kind: 'single', title: '是否会遵循组织的一些规则和守则？', hint: '诚实选就好。选“否”也没关系，我们还是可以坐下来聊聊。', options: ['是，愿意一起守规矩','否，我还想再想想'] }
+];
 const QN_STATUS = ['pending', 'approved', 'chat'];
 const QN_STATUS_LABEL = { pending: '待看', approved: '已通过', chat: '先聊聊' };
 function loadQuestionnaires() {
@@ -134,6 +136,47 @@ function saveQuestionnaires() {
   fs.renameSync(tmp, QUESTIONNAIRE_FILE);
 }
 function qText(v, max) { return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max); }
+function qnNormalizeSchema(input) {
+  if (!Array.isArray(input)) throw new HttpError(400, '题库格式不对');
+  if (input.length !== QN_DEFAULT_QUESTIONS.length) throw new HttpError(400, '需要保留 0–6 共 7 道题，不能增删题目');
+  const out = [];
+  for (let i = 0; i < QN_DEFAULT_QUESTIONS.length; i++) {
+    const def = QN_DEFAULT_QUESTIONS[i], raw = input[i] || {};
+    if (raw.id !== def.id || (raw.kind && raw.kind !== def.kind)) throw new HttpError(400, '题号或题型不能修改，只能改标题、说明和选项');
+    const title = qText(raw.title, 80); if (!title) throw new HttpError(400, '第 ' + String(i).padStart(2, '0') + ' 题需要填写标题');
+    const hint = qText(raw.hint, 240);
+    const item = { id: def.id, kind: def.kind, title: title, hint: hint };
+    if (def.kind === 'text') {
+      item.placeholder = qText(raw.placeholder, 80) || def.placeholder;
+    } else {
+      if (!Array.isArray(raw.options)) throw new HttpError(400, '第 ' + String(i).padStart(2, '0') + ' 题缺少选项');
+      const opts = [];
+      for (const rawOpt of raw.options) {
+        const s = qText(rawOpt, 60); if (!s) continue;
+        if (opts.indexOf(s) >= 0) throw new HttpError(400, '第 ' + String(i).padStart(2, '0') + ' 题有重复选项：' + s);
+        opts.push(s);
+        if (opts.length >= 30) break;
+      }
+      if (opts.length < 2) throw new HttpError(400, '第 ' + String(i).padStart(2, '0') + ' 题至少需要两个选项');
+      item.options = opts;
+    }
+    out.push(item);
+  }
+  return out;
+}
+function qnLoadSchema() {
+  try {
+    if (fs.existsSync(QUESTIONNAIRE_SCHEMA_FILE)) return qnNormalizeSchema(JSON.parse(fs.readFileSync(QUESTIONNAIRE_SCHEMA_FILE, 'utf8')));
+  } catch (e) { console.error('问卷题库读取失败，已回退默认题库:', e && e.message); }
+  return JSON.parse(JSON.stringify(QN_DEFAULT_QUESTIONS));
+}
+let qnSchema = qnLoadSchema();
+function saveQuestionnaireSchema() {
+  const tmp = QUESTIONNAIRE_SCHEMA_FILE + '.tmp-' + process.pid;
+  fs.writeFileSync(tmp, JSON.stringify(qnSchema, null, 2), 'utf8');
+  fs.renameSync(tmp, QUESTIONNAIRE_SCHEMA_FILE);
+}
+function qnOptions(id) { const q = qnSchema.find(function (x) { return x.id === id; }); return (q && q.options) || []; }
 function qPickMany(v, allowed, label) {
   if (!Array.isArray(v)) throw new HttpError(400, label + ' 至少选一个');
   const out = [];
@@ -148,7 +191,7 @@ function qPickMany(v, allowed, label) {
 function qPickOne(v, allowed, label) {
   const s = qText(v, 100);
   if (!s) throw new HttpError(400, label + ' 还没选');
-  if (allowed.indexOf(s) < 0) throw new HttpError(400, label + ' 的选项不认识，刷新后再试试');
+  if (allowed.indexOf(s) < 0) throw new HttpError(400, label + ' 的选项不认识，刷新后再试');
   return s;
 }
 function qCounts() {
@@ -162,16 +205,16 @@ async function handleQuestionnaireSubmit(req, res) {
   const a = b.answers;
   if (!a || typeof a !== 'object' || Array.isArray(a)) throw new HttpError(400, '答案格式不太对，再试一次');
   const answers = {
-    likes: qPickMany(a.likes, QN_OPTIONS.likes, '第 1 题'),
+    likes: qPickMany(a.likes, qnOptions('likes'), '第 01 题'),
     likesOther: qText(a.likesOther, 100),
-    roles: qPickMany(a.roles, QN_OPTIONS.roles, '第 2 题'),
+    roles: qPickMany(a.roles, qnOptions('roles'), '第 02 题'),
     rolesOther: qText(a.rolesOther, 100),
-    civ: qPickOne(a.civ, QN_OPTIONS.civ, '第 3 题'),
+    civ: qPickOne(a.civ, qnOptions('civ'), '第 03 题'),
     civExtra: qText(a.civExtra, 240),
-    social: qPickOne(a.social, QN_OPTIONS.social, '第 4 题'),
+    social: qPickOne(a.social, qnOptions('social'), '第 04 题'),
     socialExtra: qText(a.socialExtra, 160),
-    pvp: qPickOne(a.pvp, QN_OPTIONS.pvp, '第 5 题'),
-    rules: qPickOne(a.rules, QN_OPTIONS.rules, '第 6 题')
+    pvp: qPickOne(a.pvp, qnOptions('pvp'), '第 05 题'),
+    rules: qPickOne(a.rules, qnOptions('rules'), '第 06 题')
   };
   const rec = { id: newId('q_'), gameId: gameId, answers: answers, createdAt: nowIso(), status: 'pending', reviewedAt: null, reviewedBy: null, reviewNote: '' };
   questionnaires.unshift(rec); saveQuestionnaires();
@@ -179,7 +222,7 @@ async function handleQuestionnaireSubmit(req, res) {
 }
 async function handleQuestionnaireList(req, res) {
   requireAdmin(req);
-  sendJson(res, 200, { ok: true, items: questionnaires, counts: qCounts(), options: QN_OPTIONS, statuses: QN_STATUS_LABEL });
+  sendJson(res, 200, { ok: true, items: questionnaires, counts: qCounts(), statuses: QN_STATUS_LABEL });
 }
 async function handleQuestionnaireReview(req, res, id) {
   const admin = requireAdmin(req);
@@ -191,6 +234,29 @@ async function handleQuestionnaireReview(req, res, id) {
   q.status = status; q.reviewedAt = nowIso(); q.reviewedBy = admin.username; q.reviewNote = qText(b.note, 200);
   saveQuestionnaires();
   sendJson(res, 200, { ok: true, item: q, counts: qCounts() });
+}
+async function handleQuestionnaireSchemaSave(req, res) {
+  requireAdmin(req);
+  const b = await readJson(req);
+  qnSchema = qnNormalizeSchema(b.questions);
+  saveQuestionnaireSchema();
+  sendJson(res, 200, { ok: true, questions: qnSchema });
+}
+async function handleQuestionnaireAdminLogin(req, res) {
+  const b = await readJson(req);
+  const username = String(b.username || '').trim().toLowerCase();
+  const password = String(b.password || '');
+  const user = data.users.find(function (u) { return u.username.toLowerCase() === username; });
+  if (!user || !verifyPassword(user, password)) throw new HttpError(401, '用户名或密码不正确');
+  if (user.role !== 'admin') throw new HttpError(403, '这个账号不是规划台管理员，不能登录问卷管理台');
+  createSession(user.id, res);
+  sendJson(res, 200, { ok: true, username: user.username, displayName: user.displayName || user.username });
+}
+function handleQuestionnaireAdminSession(req, res) {
+  const user = currentUser(req);
+  if (!user) throw new HttpError(401, '请先登录');
+  if (user.role !== 'admin') throw new HttpError(403, '这个账号不是规划台管理员');
+  sendJson(res, 200, { ok: true, username: user.username, displayName: user.displayName || user.username });
 }
 
 function newId(prefix) { return prefix + crypto.randomBytes(8).toString('hex'); }
@@ -965,6 +1031,10 @@ async function handleApi(req, res, url) {
     if (!user) throw new HttpError(401, '请先登录');
     return sendJson(res, 200, stateFor(user));
   }
+  if (p === '/api/questionnaire' && method === 'GET') return sendJson(res, 200, { ok: true, questions: qnSchema });
+  if (p === '/api/questionnaire' && method === 'POST') return await handleQuestionnaireSchemaSave(req, res);
+  if (p === '/api/questionnaire-admin/login' && method === 'POST') return await handleQuestionnaireAdminLogin(req, res);
+  if (p === '/api/questionnaire-admin/session' && method === 'GET') return handleQuestionnaireAdminSession(req, res);
   if (p === '/api/questionnaires' && method === 'POST') return await handleQuestionnaireSubmit(req, res);
   if (p === '/api/questionnaires' && method === 'GET') return await handleQuestionnaireList(req, res);
   const qm = p.match(/^\/api\/questionnaires\/([^/]+)\/review$/);

@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>问卷管理台 · 东北小巴黎规划台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2324473a'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23f6d981'%3E%E2%9C%A6%3C/text%3E%3C/svg%3E">
+<style>
+:root{--bg:#f3ecdc;--paper:#fffaf0;--paper-2:#faf3e4;--ink:#243a30;--ink-2:#4e5d50;--muted:#7e7b68;--line:#ddd0b8;--line-2:#e8dfcb;--accent:#a65c20;--accent-dark:#8c4c19;--deep:#24473a;--ok:#3d704f;--chat:#635681;--bad:#a34c3e;--radius:14px}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif;font-size:14px;line-height:1.7;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button,input,textarea{font:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+.top{max-width:1120px;margin:0 auto;padding:20px 24px 12px;display:flex;justify-content:space-between;align-items:center;gap:16px}
+.brand{display:flex;gap:12px;align-items:center;min-width:0}
+.logo{width:40px;height:40px;flex:0 0 auto;display:grid;place-items:center;border-radius:12px;background:var(--deep);color:#f6d981;font-size:21px}
+.brand b{display:block;font-size:15px;letter-spacing:.03em;line-height:1.45}
+.brand small{display:block;font-size:10px;color:var(--muted);letter-spacing:.06em;line-height:1.6}
+.top-actions{display:flex;align-items:center;gap:18px;flex-wrap:wrap;font-size:12px;color:var(--ink-2)}
+.top-actions a{border-bottom:1px solid transparent;padding-bottom:2px}
+.top-actions a:hover{border-color:var(--ink-2);color:var(--ink)}
+.wrap{max-width:1020px;margin:0 auto;padding:18px 24px 80px}
+.checking{display:flex;align-items:center;gap:10px;padding:52px 0;color:var(--muted);font-size:13px}
+.checking-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block;animation:dotpulse .9s ease-in-out infinite alternate}
+@keyframes dotpulse{from{opacity:.35}to{opacity:1}}
+.eyebrow{font-size:11px;letter-spacing:.08em;color:var(--accent);margin:0 0 6px;font-weight:600}
+.login-view{padding:48px 0 20px}
+.login-card{max-width:440px;margin:0 auto;background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:36px 36px 28px;box-shadow:0 8px 26px rgba(57,47,24,.06)}
+.login-card h1{font-family:"Songti SC","Noto Serif SC",Georgia,serif;font-size:33px;line-height:1.3;font-weight:600;letter-spacing:.04em;margin:0 0 10px}
+.lead{color:var(--ink-2);font-size:13px;line-height:1.9;margin:0 0 24px}
+.login-card label,.edit-field{display:block;margin-bottom:16px}
+.login-card label span,.edit-field>span{display:block;font-size:12px;color:var(--ink-2);margin-bottom:5px}
+input[type=text],input[type=password],input[type=search],textarea{width:100%;border:1px solid var(--line);border-radius:9px;background:#fffdf8;color:var(--ink);padding:10px 12px;outline:none;min-height:42px;line-height:1.6;transition:border-color .12s,box-shadow .12s}
+input:focus,textarea:focus,select:focus{border-color:#b79868;box-shadow:0 0 0 3px rgba(166,92,32,.12)}
+textarea{resize:vertical}
+.primary{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--accent-dark);border-radius:10px;background:var(--accent);color:#fffaf0;padding:11px 22px;font-weight:600;font-size:13.5px;min-height:44px;transition:background .12s}
+.primary:hover{background:var(--accent-dark)}
+.primary:disabled{opacity:.55;cursor:default}
+.quiet{background:none;border:1px solid var(--line);border-radius:9px;padding:8px 13px;color:var(--ink-2);font-size:12px;min-height:36px;transition:border-color .12s,background .12s}
+.quiet:hover{background:#fffdf8;border-color:#bda67c;color:var(--ink)}
+.login-card .primary{width:100%;margin-top:4px}
+.login-foot{font-size:11.5px;color:var(--muted);margin:18px 0 0;padding-top:14px;border-top:1px solid var(--line-2)}
+.form-error{margin:0 0 14px;padding:10px 12px;border:1px solid #e1b3a5;border-radius:9px;background:#fbede8;color:var(--bad);font-size:12.5px;line-height:1.7}
+.admin-head{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;padding:12px 0 18px}
+.admin-head h1{font-family:"Songti SC","Noto Serif SC",Georgia,serif;font-size:34px;line-height:1.25;letter-spacing:.04em;font-weight:600;margin:0 0 8px}
+.admin-head .lead{margin:0}
+.who{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.who b{color:var(--ink-2);font-weight:600}
+.tabs{display:flex;gap:28px;border-bottom:1px solid var(--line);margin:0 0 22px}
+.tab{border:0;border-bottom:2px solid transparent;background:none;padding:9px 1px 10px;color:var(--muted);font-size:14px;margin-bottom:-1px}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected=true]{color:var(--ink);border-color:var(--accent);font-weight:600}
+.tab-n{font-size:11px;font-family:Consolas,ui-monospace,monospace;margin-left:3px;color:var(--muted)}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.search{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.search input{width:210px;min-height:36px;padding:6px 10px;font-size:12.5px;background:var(--paper)}
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.filter{border:1px solid transparent;background:none;border-radius:8px;padding:6px 10px;font-size:12px;color:var(--muted)}
+.filter:hover{background:rgba(36,58,48,.05);color:var(--ink-2)}
+.filter[aria-pressed=true]{border-color:var(--line);background:var(--paper);color:var(--ink);font-weight:600}
+.filter span{font-family:Consolas,ui-monospace,monospace;font-size:11px;margin-left:2px;opacity:.75}
+.msg{font-size:12.5px;color:var(--muted);margin:0 0 12px}
+.ans-list{display:flex;flex-direction:column;gap:16px}
+.ans-card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px 16px}
+.ans-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line-2);padding-bottom:12px;margin-bottom:14px}
+.ans-id-label{font-size:10.5px;color:var(--muted)}
+.ans-id{font-family:Consolas,ui-monospace,monospace;font-size:19px;letter-spacing:.03em;color:var(--ink);font-weight:600}
+.ans-status{font-size:11px;padding:3px 9px;border:1px solid var(--line);border-radius:6px;color:var(--ink-2);background:var(--paper-2)}
+.ans-status[data-s=approved]{color:var(--ok);border-color:#b9d4bf;background:#f2f8ef}
+.ans-status[data-s=chat]{color:var(--chat);border-color:#c9c0db;background:#f6f3fb}
+.ans-status[data-s=pending]{color:#86642a;border-color:#e2d1aa;background:#fbf6e8}
+.ans-time{margin-left:auto;font-family:Consolas,ui-monospace,monospace;font-size:11px;color:var(--muted);white-space:nowrap}
+.ans-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 26px;margin:0}
+.ans-field{margin:0;min-width:0}
+.ans-field dt{font-size:11px;color:var(--muted);line-height:1.6;margin-bottom:2px}
+.ans-field dt .ans-num{font-family:Consolas,ui-monospace,monospace;font-size:10px;color:#a18b68;margin-right:5px}
+.ans-field dd{margin:0;font-size:13.5px;line-height:1.75;color:var(--ink);word-break:break-word}
+.ans-extra{display:block;color:var(--ink-2);font-size:12px;margin-top:2px;line-height:1.7}
+.ans-missing{color:var(--muted)}
+.ans-review{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;border-top:1px solid var(--line-2);margin-top:16px;padding-top:12px}
+.ans-note{flex:1 1 240px;display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--muted)}
+.ans-note span{flex:0 0 auto;white-space:nowrap}
+.ans-note input{min-height:36px;padding:6px 10px;font-size:12.5px;background:#fffdf8}
+.edit-title{display:none}
+.ans-actions{display:flex;gap:7px;flex-wrap:wrap}
+.review-btn{border:1px solid var(--line);background:#fffdf8;color:var(--ink-2);border-radius:8px;padding:6px 12px;font-size:12px;min-height:36px}
+.review-btn:hover{border-color:#bda67c;color:var(--ink)}
+.review-btn[data-review=approved]:hover{color:var(--ok);border-color:#b9d4bf}
+.review-btn[data-review=chat]:hover{color:var(--chat);border-color:#c9c0db}
+.review-btn.is-current{border-color:#a98b5e;background:#f5ead7;color:var(--ink);font-weight:600}
+.empty{padding:42px 22px;text-align:center;border:1px dashed var(--line);border-radius:var(--radius);color:var(--muted);font-size:13px;background:rgba(255,250,240,.42)}
+.section-lead{font-size:12.5px;line-height:1.9;color:var(--ink-2);margin:0 0 18px}
+.qedit-list{display:flex;flex-direction:column;gap:16px}
+.edit-card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px 16px}
+.edit-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:2px}
+.edit-num{font-family:Consolas,ui-monospace,monospace;font-size:11px;color:var(--muted);width:24px}
+.edit-type{font-size:10.5px;color:var(--accent);letter-spacing:.03em}
+.edit-title{font-size:18px;font-weight:600;line-height:1.5;margin:0 0 12px}
+.edit-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.edit-field{margin:0 0 12px}
+.edit-field textarea{min-height:62px;font-size:13px}
+.edit-options{margin:4px 0 8px}
+.opt-head{font-size:12px;color:var(--ink-2);margin:0 0 5px}
+.opt-row{display:flex;gap:8px;margin-bottom:6px}
+.opt-row input{min-height:38px;padding:7px 10px;font-size:13px}
+.opt-remove{flex:0 0 auto;border:1px solid var(--line);border-radius:8px;background:none;color:var(--muted);padding:0 12px;font-size:11px}
+.opt-remove:hover{color:var(--bad);border-color:#e1b3a5}
+.add-opt{border:0;background:none;color:var(--accent);font-size:12px;padding:5px 0;text-decoration:underline;text-underline-offset:3px}
+.add-opt:hover{color:var(--accent-dark)}
+.placeholder-field{margin-top:4px}
+.save-bar{position:sticky;bottom:0;background:rgba(243,236,220,.96);border-top:1px solid var(--line);padding:14px 0 2px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:22px;z-index:20}
+.save-msg{font-size:12px;color:var(--muted)}
+.save-msg.ok{color:var(--ok)}
+.save-msg.bad{color:var(--bad)}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--deep);color:#fff9e8;font-size:12.5px;padding:10px 18px;border-radius:10px;box-shadow:0 5px 20px rgba(20,30,20,.22);opacity:0;pointer-events:none;transition:opacity .2s;z-index:200}
+.toast.on{opacity:1}
+.toast.bad{background:var(--bad)}
+@media(max-width:760px){
+ .top{padding:16px 14px 8px;align-items:flex-start}
+ .brand small{display:none}
+ .logo{width:36px;height:36px}
+ .top-actions{gap:12px;font-size:11.5px;padding-top:6px}
+ .wrap{padding:12px 14px 60px}
+ .login-view{padding:22px 0 10px}
+ .login-card{padding:26px 20px 22px;border-radius:16px}
+ .login-card h1{font-size:28px}
+ .admin-head h1{font-size:28px}
+ .admin-head{padding-bottom:14px;gap:10px}
+ .who{width:100%;justify-content:space-between}
+ .tabs{gap:22px;margin-bottom:16px}
+ .toolbar{align-items:flex-start;gap:10px}
+ .search{width:100%}
+ .search input{flex:1;width:auto}
+ .ans-card,.edit-card{padding:16px 14px 13px}
+ .ans-grid{grid-template-columns:1fr;gap:11px}
+ .ans-time{margin-left:0;width:100%}
+ .ans-head{gap:8px}
+ .ans-note{flex-basis:100%}
+ .ans-actions{width:100%}
+ .review-btn{flex:1;min-height:40px}
+ .edit-row{grid-template-columns:1fr;gap:0}
+ .save-bar{padding:12px 0 4px}
+ .opt-row input{font-size:16px}
+ input,textarea{font-size:16px}
+ .lead{font-size:12.5px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/questionnaire.html" aria-label="查看新人问卷">
+    <span class="logo" aria-hidden="true">✦</span>
+    <span><b>东北小巴黎规划台</b><small>问卷管理台</small></span>
+  </a>
+  <nav class="top-actions" aria-label="快捷入口">
+    <a href="/questionnaire.html">查看问卷 ↗</a>
+    <a href="/">回规划台 ↗</a>
+  </nav>
+</header>
+<main class="wrap">
+  <section id="checking" class="checking" role="status"><span class="checking-dot" aria-hidden="true"></span><span>正在确认登录状态…</span></section>
+
+  <section id="loginView" class="login-view" hidden>
+    <div class="login-card">
+      <p class="eyebrow">管理员入口</p>
+      <h1>问卷管理台</h1>
+      <p class="lead">用规划台管理员账号登录，查看新人答卷，也可以直接编辑问卷题目。</p>
+      <form id="loginForm" autocomplete="on">
+        <label><span>管理员账号</span><input id="loginUser" name="username" type="text" autocomplete="username" spellcheck="false" required></label>
+        <label><span>密码</span><input id="loginPass" name="password" type="password" autocomplete="current-password" required></label>
+        <div id="loginError" class="form-error" role="alert" hidden></div>
+        <button class="primary" id="loginBtn" type="submit">登录</button>
+      </form>
+      <p class="login-foot">账号和密码与规划台管理员一致；普通账号不能登录这里。</p>
+    </div>
+  </section>
+
+  <section id="adminView" hidden>
+    <header class="admin-head">
+      <div><p class="eyebrow">问卷管理台</p><h1>新人问卷</h1><p class="lead" id="adminSummary"></p></div>
+      <div class="who"><span>已登录 <b id="adminName"></b></span><button class="quiet" id="btnLogout" type="button">退出</button></div>
+    </header>
+    <div class="tabs" role="tablist">
+      <button class="tab" type="button" role="tab" data-view="answers" aria-selected="true">答卷 <span class="tab-n" id="ansCount">0</span></button>
+      <button class="tab" type="button" role="tab" data-view="questions" aria-selected="false">题目</button>
+    </div>
+
+    <section id="answersView" role="tabpanel">
+      <div class="toolbar">
+        <label class="search"><span>搜索</span><input id="ansSearch" type="search" placeholder="游戏 ID 或回答内容"></label>
+        <div class="filters" id="ansFilters"></div>
+      </div>
+      <p class="msg" id="ansMsg" role="status"></p>
+      <div class="ans-list" id="ansList"></div>
+    </section>
+
+    <section id="questionsView" role="tabpanel" hidden>
+      <p class="section-lead">这里改的是新人看到的问卷。题号、题型和顺序固定；可以改标题、说明和选项。保存后，问卷页立即使用新题目；旧答卷仍按原回答显示。</p>
+      <form id="qeditForm" novalidate>
+        <div class="qedit-list" id="qeditList"></div>
+        <div class="save-bar">
+          <button class="primary" id="saveQuestions" type="submit">保存题目</button>
+          <button class="quiet" id="reloadQuestions" type="button">还原</button>
+          <span class="save-msg" id="saveMsg" role="status"></span>
+        </div>
+      </form>
+    </section>
+  </section>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var STATUS = { pending: "待看", approved: "已通过", chat: "先聊聊" };
+  var STATUS_KEYS = ["pending", "approved", "chat"];
+  var EXTRA_ID = { likes: "likesOther", roles: "rolesOther", civ: "civExtra", social: "socialExtra" };
+  var state = { items: [], counts: {}, statuses: STATUS, questions: [], view: "answers", filter: "all", search: "", user: "" };
+  var toastTimer = null;
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function toast(text, bad) {
+    var t = $("toast"); t.textContent = text; t.className = "toast on" + (bad ? " bad" : "");
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.className = "toast" + (bad ? " bad" : ""); }, 2600);
+  }
+  async function api(path, opts) {
+    opts = opts || {};
+    var headers = Object.assign({}, opts.headers || {});
+    if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+    var r = await fetch(path, { method: opts.method || "GET", headers: headers, body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined, credentials: "same-origin", cache: "no-store" });
+    var j = null; try { j = await r.json(); } catch (e) { j = {}; }
+    return { status: r.status, data: j };
+  }
+  function showOnly(id) {
+    ["checking", "loginView", "adminView"].forEach(function (x) { $(x).hidden = x !== id; });
+  }
+  function showLogin(message) {
+    showOnly("loginView");
+    $("loginError").hidden = !message; $("loginError").textContent = message || "";
+    $("loginView").scrollIntoView({ block: "start" });
+  }
+  function summaryText() {
+    var c = state.counts || {};
+    return "共 " + (c.total || state.items.length) + " 份答卷 · 待看 " + (c.pending || 0) + " · 已通过 " + (c.approved || 0) + " · 先聊聊 " + (c.chat || 0);
+  }
+  function enterAdmin(username) {
+    state.user = username || ""; $("adminName").textContent = state.user;
+    showOnly("adminView");
+  }
+  function timeText(iso) {
+    try { return new Date(iso).toLocaleString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }); }
+    catch (e) { return String(iso || ""); }
+  }
+  function questionById(id) { for (var i = 0; i < state.questions.length; i++) if (state.questions[i].id === id) return state.questions[i]; return null; }
+  function fieldValue(q, a) {
+    var v = a && a[q.id];
+    if (q.kind === "multi") return Array.isArray(v) ? v.join("、") : (v || "");
+    return v || "";
+  }
+  function fieldsHtml(it) {
+    var a = it.answers || {}, out = "";
+    for (var i = 0; i < state.questions.length; i++) {
+      var q = state.questions[i]; if (q.kind === "text") continue;
+      var val = fieldValue(q, a); var extra = a[EXTRA_ID[q.id]] || "";
+      out += '<dl class="ans-field"><dt><span class="ans-num">' + String(i).padStart(2, "0") + '</span>' + esc(q.title) + '</dt><dd>' +
+        (val ? esc(val) : '<span class="ans-missing">未填写</span>') +
+        (extra ? '<span class="ans-extra">补充：' + esc(extra) + '</span>' : '') + '</dd></dl>';
+    }
+    return out;
+  }
+  function matchesSearch(it) {
+    var term = state.search.trim().toLowerCase(); if (!term) return true;
+    return JSON.stringify(it).toLowerCase().indexOf(term) >= 0;
+  }
+  function answerCardHtml(it) {
+    var s = it.status || "pending";
+    return '<article class="ans-card" data-rid="' + esc(it.id) + '">' +
+      '<header class="ans-head"><span class="ans-id-label">游戏 ID</span><b class="ans-id">' + esc(it.gameId) + '</b>' +
+      '<span class="ans-status" data-s="' + esc(s) + '">' + esc((state.statuses && state.statuses[s]) || STATUS[s] || s) + '</span>' +
+      '<time class="ans-time">' + esc(timeText(it.createdAt)) + '</time></header>' +
+      '<div class="ans-grid">' + fieldsHtml(it) + '</div>' +
+      '<div class="ans-review"><label class="ans-note"><span>备注</span><input type="text" maxlength="200" data-note value="' + esc(it.reviewNote || "") + '" placeholder="给这份答卷留个备注（可留空）"></label>' +
+      '<div class="ans-actions">' + STATUS_KEYS.map(function (k) {
+        return '<button type="button" class="review-btn' + (k === s ? " is-current" : "") + '" data-review="' + k + '" data-rid="' + esc(it.id) + '" aria-pressed="' + (k === s ? "true" : "false") + '">' + esc((state.statuses && state.statuses[k]) || STATUS[k]) + '</button>';
+      }).join("") + '</div></div></article>';
+  }
+  function renderFilters() {
+    var box = $("ansFilters"); var c = state.counts || {};
+    box.innerHTML = [["all", "全部", c.total || state.items.length], ["pending", "待看", c.pending || 0], ["approved", "已通过", c.approved || 0], ["chat", "先聊聊", c.chat || 0]].map(function (f) {
+      return '<button type="button" class="filter" data-filter="' + f[0] + '" aria-pressed="' + (state.filter === f[0] ? "true" : "false") + '">' + f[1] + ' <span>' + f[2] + '</span></button>';
+    }).join("");
+  }
+  function renderAnswers() {
+    $("ansCount").textContent = state.items.length;
+    $("adminSummary").textContent = summaryText();
+    renderFilters();
+    var arr = state.items.filter(function (it) { return (state.filter === "all" || (it.status || "pending") === state.filter) && matchesSearch(it); });
+    $("ansMsg").textContent = state.items.length ? ("显示 " + arr.length + " / " + state.items.length + " 份") : "还没有人提交问卷。";
+    $("ansList").innerHTML = arr.length ? arr.map(answerCardHtml).join("") : '<div class="empty">' + (state.items.length ? "这个条件下没有答卷" : "还没有人提交问卷") + '</div>';
+  }
+  function optionRowHtml(value) {
+    return '<div class="opt-row"><input type="text" maxlength="60" data-opt value="' + esc(value || "") + '" placeholder="选项文字"><button type="button" class="opt-remove" data-remove-opt aria-label="删除这个选项">删除</button></div>';
+  }
+  function typeLabel(q) { return q.kind === "text" ? "填空题" : (q.kind === "multi" ? "多选题" : (q.id === "rules" ? "是 / 否" : "单选题")); }
+  function renderEditor() {
+    $("qeditList").innerHTML = state.questions.map(function (q, i) {
+      var h = '<section class="edit-card" data-qid="' + esc(q.id) + '" data-kind="' + esc(q.kind) + '">' +
+        '<div class="edit-head"><span class="edit-num">' + String(i).padStart(2, "0") + '</span><span class="edit-type">' + esc(typeLabel(q)) + '</span></div>' +
+        '<label class="edit-field"><span>题目标题</span><input type="text" data-title maxlength="80" value="' + esc(q.title) + '"></label>' +
+        '<label class="edit-field"><span>题目说明</span><textarea data-hint maxlength="240" rows="2">' + esc(q.hint || "") + '</textarea></label>';
+      if (q.kind === "text") {
+        h += '<label class="edit-field placeholder-field"><span>输入框提示</span><input type="text" data-placeholder maxlength="80" value="' + esc(q.placeholder || "") + '"></label>';
+      } else {
+        h += '<div class="edit-options"><p class="opt-head">选项（至少两个，文字不要重复）</p>' + (q.options || []).map(optionRowHtml).join("") + '</div><button type="button" class="add-opt" data-add-opt>＋ 添加选项</button>';
+      }
+      return h + '</section>';
+    }).join("");
+    $("saveMsg").textContent = ""; $("saveMsg").className = "save-msg";
+  }
+  function collectEditor() {
+    var out = [];
+    Array.prototype.forEach.call($("qeditList").querySelectorAll(".edit-card"), function (card) {
+      var q = { id: card.getAttribute("data-qid"), kind: card.getAttribute("data-kind"), title: card.querySelector("[data-title]").value.trim(), hint: card.querySelector("[data-hint]").value.trim() };
+      if (q.kind === "text") q.placeholder = card.querySelector("[data-placeholder]").value.trim();
+      else q.options = Array.prototype.map.call(card.querySelectorAll("[data-opt]"), function (i) { return i.value.trim(); }).filter(Boolean);
+      out.push(q);
+    });
+    return out;
+  }
+  function validateEditor(qs) {
+    for (var i = 0; i < qs.length; i++) {
+      if (!qs[i].title) return "第 " + String(i).padStart(2, "0") + " 题还没写标题";
+      if (qs[i].kind !== "text") {
+        if (qs[i].options.length < 2) return "第 " + String(i).padStart(2, "0") + " 题至少需要两个选项";
+        var seen = {}; for (var j = 0; j < qs[i].options.length; j++) { if (seen[qs[i].options[j]]) return "第 " + String(i).padStart(2, "0") + " 题有重复选项：" + qs[i].options[j]; seen[qs[i].options[j]] = 1; }
+      }
+    }
+    return "";
+  }
+  async function loadAll() {
+    var a = await api("/api/questionnaires");
+    if (a.status === 401 || a.status === 403) { showLogin(a.status === 403 ? "当前登录账号不是管理员。请用规划台管理员账号登录。" : ""); return false; }
+    if (!a.data || !a.data.ok) { $("ansMsg").textContent = (a.data && a.data.error) || "答卷读取失败"; return false; }
+    state.items = a.data.items || []; state.counts = a.data.counts || {}; state.statuses = Object.assign({}, STATUS, a.data.statuses || {});
+    var s = await api("/api/questionnaire");
+    if (s.data && s.data.ok && Array.isArray(s.data.questions)) state.questions = s.data.questions;
+    renderAnswers(); renderEditor();
+    return true;
+  }
+  function openHashView() {
+    if (location.hash === "#questions") { var tab = document.querySelector('.tab[data-view="questions"]'); if (tab) tab.click(); }
+  }
+  async function boot() {
+    try {
+      var r = await api("/api/questionnaire-admin/session");
+      if (r.status === 200 && r.data && r.data.ok) { enterAdmin(r.data.username); await loadAll(); openHashView(); return; }
+      showLogin(r.status === 403 ? "当前登录的账号不是管理员。请用规划台管理员账号登录。" : "");
+    } catch (e) { showLogin("暂时无法确认登录状态，请刷新重试。"); }
+  }
+  $("loginForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var btn = $("loginBtn"); btn.disabled = true;
+    try {
+      var r = await api("/api/questionnaire-admin/login", { method: "POST", body: { username: $("loginUser").value.trim(), password: $("loginPass").value } });
+      if (r.status !== 200 || !r.data.ok) { $("loginError").textContent = (r.data && r.data.error) || "登录失败"; $("loginError").hidden = false; return; }
+      $("loginError").hidden = true; $("loginPass").value = "";
+      enterAdmin(r.data.username); await loadAll(); openHashView();
+    } catch (err) { $("loginError").textContent = "登录失败，请稍后重试"; $("loginError").hidden = false; }
+    finally { btn.disabled = false; }
+  });
+  $("btnLogout").addEventListener("click", async function () {
+    try { await api("/api/logout", { method: "POST" }); } catch (e) {}
+    state.items = []; state.counts = {}; state.questions = []; state.view = "answers"; state.search = ""; state.filter = "all";
+    $("ansSearch").value = ""; showLogin("");
+  });
+  document.querySelectorAll(".tab").forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      state.view = tab.getAttribute("data-view");
+      document.querySelectorAll(".tab").forEach(function (t) { t.setAttribute("aria-selected", t === tab ? "true" : "false"); });
+      $("answersView").hidden = state.view !== "answers"; $("questionsView").hidden = state.view !== "questions";
+      if (state.view === "questions") renderEditor();
+    });
+  });
+  $("ansSearch").addEventListener("input", function () { state.search = $("ansSearch").value; renderAnswers(); });
+  $("ansFilters").addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("button[data-filter]") : null; if (!b) return;
+    state.filter = b.getAttribute("data-filter"); renderAnswers();
+  });
+  $("ansList").addEventListener("click", async function (e) {
+    var b = e.target.closest ? e.target.closest("button[data-review]") : null; if (!b) return;
+    var card = b.closest(".ans-card"), id = b.getAttribute("data-rid"), status = b.getAttribute("data-review");
+    var noteEl = card.querySelector("[data-note]");
+    Array.prototype.forEach.call(card.querySelectorAll("button[data-review]"), function (x) { x.disabled = true; });
+    try {
+      var r = await api("/api/questionnaires/" + encodeURIComponent(id) + "/review", { method: "POST", body: { status: status, note: noteEl ? noteEl.value.trim() : "" } });
+      if (r.status !== 200 || !r.data.ok) throw new Error((r.data && r.data.error) || "没记上，再试一次");
+      for (var i = 0; i < state.items.length; i++) if (state.items[i].id === id) state.items[i] = r.data.item;
+      state.counts = r.data.counts || state.counts;
+      renderAnswers(); toast("已更新：" + r.data.item.gameId + " · " + (state.statuses[status] || status));
+    } catch (err) { toast(err.message || "没记上，再试一次", true); renderAnswers(); }
+  });
+  $("qeditList").addEventListener("click", function (e) {
+    var add = e.target.closest ? e.target.closest("[data-add-opt]") : null;
+    if (add) { add.closest(".edit-card").querySelector(".edit-options").insertAdjacentHTML("beforeend", optionRowHtml("")); add.closest(".edit-card").querySelector(".edit-options .opt-row:last-child input").focus(); return; }
+    var rm = e.target.closest ? e.target.closest("[data-remove-opt]") : null;
+    if (rm) { var row = rm.closest(".opt-row"); if (row) row.remove(); }
+  });
+  $("reloadQuestions").addEventListener("click", function () { renderEditor(); toast("已还原为上次保存的题目"); });
+  $("qeditForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var qs = collectEditor(); var err = validateEditor(qs); var m = $("saveMsg");
+    if (err) { m.textContent = err; m.className = "save-msg bad"; return; }
+    var btn = $("saveQuestions"); btn.disabled = true; m.textContent = "正在保存…"; m.className = "save-msg";
+    try {
+      var r = await api("/api/questionnaire", { method: "POST", body: { questions: qs } });
+      if (r.status !== 200 || !r.data.ok) throw new Error((r.data && r.data.error) || "保存失败");
+      state.questions = r.data.questions; renderEditor();
+      m = $("saveMsg"); m.textContent = "已保存，问卷页立即生效"; m.className = "save-msg ok"; toast("题目已保存");
+    } catch (err2) { m.textContent = err2.message || "保存失败"; m.className = "save-msg bad"; }
+    finally { btn.disabled = false; }
+  });
+  boot();
+})();
+</script>
+</body>
+</html>
