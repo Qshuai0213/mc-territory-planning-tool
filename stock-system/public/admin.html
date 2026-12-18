@@ -6,6 +6,7 @@
 <title>后台 · 像素聚落股权交易所</title>
 <link rel="stylesheet" href="style.css?v=2">
 <script src="config.js?v=2"></script>
+<link rel="icon" href="favicon.png">
 </head>
 <body>
 <nav class="sitenav"><div class="in">
@@ -149,67 +150,6 @@
     </table>
   </section>
 
-  <section class="panel" id="shopPanel">
-    <h2 class="sec">我的店铺</h2>
-    <p class="hint" style="margin:0 0 12px">每个账号可以开<b>一家店</b>：上传照片、写店名 / 店主 / 简介，保存后出现在<b>市场页</b>。管理员可以编辑所有店铺。图片自动压缩到 1000px 内。</p>
-
-    <div class="row2">
-      <div class="field"><label>店名</label><input id="shName" type="text" placeholder="例如：老王杂货"></div>
-      <div class="field"><label>店主</label><input id="shOwner" type="text" placeholder="例如：老王"></div>
-    </div>
-    <div class="field"><label>详细介绍</label><textarea id="shDesc" placeholder="卖什么、在哪、什么时候开门"></textarea></div>
-    <div class="field">
-      <label>照片（jpg / png，建议横图）</label>
-      <input id="shImg" type="file" accept="image/*">
-      <div id="shPreview" style="margin-top:10px"></div>
-    </div>
-
-    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-      <button class="btn gold" id="btnShopSave" type="button">保存店铺</button>
-      <button class="btn plain" id="btnShopNew" type="button">清空（新建）</button>
-      <span class="hint" id="shopState"></span>
-    </div>
-
-    <div id="shopList" style="margin-top:18px"></div>
-  </section>
-
-  <section class="panel" id="sitePanel">
-    <h2 class="sec">领地主页内容</h2>
-    <p class="hint" style="margin:0 0 12px">改完点保存，领地主页刷新即生效。列表类内容<b>一行一条</b>，字段之间用 <b>|</b> 分隔。</p>
-
-    <div class="row2">
-      <div class="field"><label>标题</label><input id="sTitle" type="text"></div>
-      <div class="field"><label>英文副标题</label><input id="sSub" type="text"></div>
-    </div>
-    <div class="row2">
-      <div class="field"><label>顶部小字</label><input id="sKicker" type="text"></div>
-      <div class="field"><label>公示编号</label><input id="sCode" type="text"></div>
-    </div>
-    <div class="field"><label>引言 · 诗（一行一句）</label><textarea id="fwPoemIn" placeholder="飞鸿过银山，腊雪漫云泥"></textarea></div>
-    <div class="field"><label>引言 · 欢迎语</label><input id="fwWelcomeIn" type="text"></div>
-    <div class="field"><label>引言 · 正文（可含 &lt;em&gt;）</label><textarea id="fwBodyIn"></textarea></div>
-    <div class="field"><label>引言 · 署名</label><input id="fwSignIn" type="text"></div>
-    <div class="field"><label>数据条（值|单位|英文标签）</label><textarea id="sStats" placeholder="12|人|RESIDENTS"></textarea></div>
-    <div class="field"><label>介绍大句（可含 &lt;em&gt; 标签）</label><textarea id="sIntroQuote"></textarea></div>
-    <div class="field"><label>介绍三条要点（一行一条）</label><textarea id="sIntroRules"></textarea></div>
-    <div class="field"><label>介绍右侧事实（标题|描述）</label><textarea id="sIntroFacts"></textarea></div>
-    <div class="field"><label>地标（名称|描述）</label><textarea id="sLandmarks"></textarea></div>
-    <div class="field"><label>制度大句</label><textarea id="sRuleQuote"></textarea></div>
-    <div class="field"><label>制度条款（一行一条）</label><textarea id="sRuleItems"></textarea></div>
-    <div class="field"><label>动态（日期|内容）</label><textarea id="sNews" placeholder="2026.11.23|第 12 周分红已发放"></textarea></div>
-
-    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-      <button class="btn gold" id="btnSite" type="button">保存主页内容</button>
-      <span class="hint" id="siteState"></span>
-    </div>
-  </section>
-
-  <section class="panel" id="fbPanel" style="display:none">
-    <h2 class="sec">意见箱 <span id="fbUnread" class="tag idle" style="vertical-align:middle">0</span></h2>
-    <p class="hint" style="margin:0 0 10px">匿名投递，不记录身份和 IP。只有管理员能看到。</p>
-    <div id="fbList"></div>
-  </section>
-
   <section class="panel" id="auditPanel" style="display:none">
     <h2 class="sec">操作日志</h2>
     <p class="hint" style="margin:0 0 10px">谁在什么时候改了什么，最近 80 条。</p>
@@ -218,7 +158,7 @@
 
   <section class="panel" id="backupPanel" style="display:none">
     <h2 class="sec">数据备份</h2>
-    <p class="hint" style="margin:0 0 10px">把当前全部数据（公司 / 股东 / 营收 / 主页 / 店铺）存成一份快照，云端保留最近 <b>10 份</b>。</p>
+    <p class="hint" style="margin:0 0 10px">把当前全部股权交易所数据存成一份快照，保留最近 <b>5 份</b>。</p>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       <button class="btn gold" id="btnBackup" type="button">立即备份</button>
       <span class="hint" id="backupState"></span>
@@ -289,10 +229,10 @@
     var st = document.getElementById("keyState");
     var saved = localStorage.getItem(KEYNAME) || "";
     inp.value = saved;
-    st.textContent = saved ? "已保存" : "未设置（写操作会被拒绝）";
+    st.textContent = saved ? "已保存" : "未设置（普通账号仅管理自己的公司）";
     document.getElementById("btnKey").addEventListener("click", function () {
       localStorage.setItem(KEYNAME, inp.value.trim());
-      st.textContent = inp.value.trim() ? "已保存" : "未设置";
+      st.textContent = inp.value.trim() ? "已保存" : "未设置（普通账号仅管理自己的公司）";
     });
   });
 })();
@@ -334,7 +274,7 @@
       var tr=document.createElement("tr");
       var on = CUR && CUR.id===c.id;
       if(on) tr.style.background="#a8d8b0";
-      tr.innerHTML="<td>"+c.name+"</td><td style='font-family:Consolas,monospace'>"+(c.code||"")+
+      tr.innerHTML="<td>"+escapeHtml(c.name)+"</td><td style='font-family:Consolas,monospace'>"+escapeHtml(c.code||"")+
         "</td><td class='num'>"+totalShares(c)+"</td><td class='num'>"+fmt(c.netAsset||0)+"</td>"+
         "<td><button class='btn sm' data-sel='"+c.id+"'>选中</button> "+
         "<button class='btn red sm' data-del='"+c.id+"'>删除</button></td>";
@@ -385,10 +325,10 @@
       var tr=document.createElement("tr");
       var ratio = h.ratio===undefined ? 1 : h.ratio;
       tr.innerHTML =
-        "<td><input data-k='name' value='"+(h.name||"").replace(/'/g,"&#39;")+"' placeholder='留空 = 空位'></td>"+
+        "<td><input data-k='name' value='"+escapeHtml(h.name||"")+"' placeholder='留空 = 空位'></td>"+
         "<td class='num'><input data-k='shares' type='number' min='0' step='1' value='"+(h.shares||0)+"' style='width:80px'></td>"+
         "<td class='num'><input data-k='ratio' type='number' min='0' max='500' step='5' value='"+(Math.round(ratio*100))+"' style='width:80px'> %</td>"+
-        "<td><input data-k='note' value='"+(h.note||"").replace(/'/g,"&#39;")+"' placeholder='可选'></td>"+
+        "<td><input data-k='note' value='"+escapeHtml(h.note||"")+"' placeholder='可选'></td>"+
         "<td><button class='btn red sm' data-del='1' type='button'>删</button></td>";
       tb.appendChild(tr);
     });
@@ -459,8 +399,8 @@
     var tb=$("annTable"); tb.innerHTML="";
     (CUR.announcements||[]).forEach(function(a){
       var tr=document.createElement("tr");
-      tr.innerHTML="<td style='font-family:Consolas,monospace'>"+a.date+"</td><td>"+
-        (a.pinned?"<span class='pin'>置顶</span> ":"")+a.title+"</td>"+
+      tr.innerHTML="<td style='font-family:Consolas,monospace'>"+escapeHtml(a.date)+"</td><td>"+
+        (a.pinned?"<span class='pin'>置顶</span> ":"")+escapeHtml(a.title)+"</td>"+
         "<td><button class='btn red sm' data-del='"+a.id+"'>删除</button></td>";
       tb.appendChild(tr);
     });
@@ -527,8 +467,8 @@
               : a.status==="rejected"?"<span class='tag bad'>已拒绝</span>"
               : "<span class='tag idle'>待处理</span>";
       return "<div style='display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid #b0b0b0'>"+
-        "<div style='flex:1'><b>"+a.name+"</b> 申请 <b>"+a.shares+"</b> 股 "+tag+
-        (a.note?"<div class='hint'>"+a.note+"</div>":"")+
+        "<div style='flex:1'><b>"+escapeHtml(a.name)+"</b> 申请 <b>"+escapeHtml(a.shares)+"</b> 股 "+tag+
+        (a.note?"<div class='hint'>"+escapeHtml(a.note)+"</div>":"")+
         "<div class='hint'>"+new Date(a.at).toLocaleString("zh-CN")+"</div></div>"+
         (active?"<button class='btn sm' data-ok='"+a.id+"'>通过</button>"+
                 "<button class='btn red sm' data-no='"+a.id+"'>拒绝</button>":"")+
@@ -668,188 +608,9 @@
     });
   }
 
-  /* ---------- 市场店铺（每个账号一家） ---------- */
-  var SHOP_IMG = "";
-  var SHOP_EDIT = "";
-  var SHOP_LIST = [];
-
-  function shopImgUrl(s){
-    return "/stock/api/shops/img?id=" + encodeURIComponent(s.id) + "&t=" + encodeURIComponent(s.updatedAt || "");
-  }
-  function myShop(){
-    var me = window.PX_ME || {};
-    for (var i = 0; i < SHOP_LIST.length; i++) {
-      if (SHOP_LIST[i].ownerId && SHOP_LIST[i].ownerId === me.id) return SHOP_LIST[i];
-    }
-    return null;
-  }
-
-  function loadShops(){
-    var box = document.getElementById("shopList");
-    if(!box) return;
-    fetch("/api/shops?light=1", {cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
-      SHOP_LIST = (j && j.shops) || [];
-      var me = window.PX_ME || {};
-      var admin = !!(me && me.isAdmin);
-      var mine = myShop();
-
-      if(mine && !SHOP_EDIT) editShop(mine, true);
-
-      var head = mine
-        ? "<div class='hint' style='margin-bottom:6px'>我的店铺：<b>" + mine.name + "</b>（改完点「保存店铺」）</div>"
-        : "<div class='hint' style='margin-bottom:6px'>你还没有店铺，填好下面保存就是你的店。</div>";
-
-      var rows = SHOP_LIST.map(function(s, i){
-        var isMine = s.ownerId && s.ownerId === me.id;
-        var thumb = s.hasImg
-          ? "<img src='" + shopImgUrl(s) + "' style='width:72px;height:54px;object-fit:cover;border:2px solid #6b6b6b'>"
-          : "<div style='width:72px;height:54px;background:#b3b3b3;border:2px solid #6b6b6b'></div>";
-        var ops = (isMine || admin)
-          ? "<button class='btn sm' data-ed='" + i + "'>编辑</button>" +
-            "<button class='btn red sm' data-rm='" + i + "'>删除</button>"
-          : "<span class='hint'>只读</span>";
-        return "<div style='display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid #b0b0b0'>" +
-          thumb + "<div style='flex:1'><b>" + s.name + "</b> <span class='hint'>· " + (s.owner || "") + "</span>" +
-          (isMine ? " <span class='tag ok'>我的</span>" : "") +
-          "<div class='hint' style='margin-top:2px'>" + String(s.desc || "").slice(0, 40) + "</div></div>" + ops + "</div>";
-      }).join("");
-
-      box.innerHTML = head + (rows || "<div class='hint'>还没有任何店铺。</div>");
-      Array.prototype.forEach.call(box.querySelectorAll("[data-ed]"), function(b){
-        b.addEventListener("click", function(){ editShop(SHOP_LIST[+b.getAttribute("data-ed")]); });
-      });
-      Array.prototype.forEach.call(box.querySelectorAll("[data-rm]"), function(b){
-        b.addEventListener("click", function(){
-          var s = SHOP_LIST[+b.getAttribute("data-rm")];
-          if(!confirm("删除店铺「" + s.name + "」？")) return;
-          fetch("/api/shops/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:s.id})})
-            .then(function(r){return r.json();}).then(function(res){
-              if(!res.ok) throw new Error(res.error||"失败");
-              toast("已删除"); resetShop(); loadShops();
-            }).catch(function(e){ toast("删除失败：" + e.message, true); });
-        });
-      });
-    }).catch(function(){ box.innerHTML = "<div class='hint'>读取失败</div>"; });
-  }
-
-  function editShop(s){
-    SHOP_EDIT = s.id;
-    document.getElementById("shName").value = s.name || "";
-    document.getElementById("shOwner").value = s.owner || "";
-    document.getElementById("shDesc").value = s.desc || "";
-    SHOP_IMG = "";
-    document.getElementById("shPreview").innerHTML = s.hasImg
-      ? "<img src='" + shopImgUrl(s) + "' style='max-width:180px;border:2px solid #6b6b6b'>"
-      : "";
-    document.getElementById("shopState").textContent = "正在编辑：" + s.name;
-  }
-
-  function resetShop(){
-    SHOP_EDIT = ""; SHOP_IMG = "";
-    document.getElementById("shName").value = "";
-    document.getElementById("shOwner").value = (window.PX_ME && window.PX_ME.username) || "";
-    document.getElementById("shDesc").value = "";
-    document.getElementById("shImg").value = "";
-    document.getElementById("shPreview").innerHTML = "";
-    document.getElementById("shopState").textContent = "";
-  }
-
-  var shFile = document.getElementById("shImg");
-  if(shFile) shFile.addEventListener("change", function(){
-    var f = shFile.files && shFile.files[0];
-    if(!f) return;
-    var img = new Image();
-    var reader = new FileReader();
-    reader.onload = function(e){
-      img.onload = function(){
-        var max = 1000;
-        var w = img.width, h = img.height;
-        if(w > max || h > max){
-          var k = Math.min(max / w, max / h);
-          w = Math.round(w * k); h = Math.round(h * k);
-        }
-        var cv = document.createElement("canvas");
-        cv.width = w; cv.height = h;
-        cv.getContext("2d").drawImage(img, 0, 0, w, h);
-        SHOP_IMG = cv.toDataURL("image/jpeg", 0.72);
-        document.getElementById("shPreview").innerHTML = "<img src='" + SHOP_IMG + "' style='max-width:180px;border:2px solid #6b6b6b'>";
-        document.getElementById("shopState").textContent = "图片已就绪（约 " + Math.round(SHOP_IMG.length/1024) + " KB）";
-      };
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(f);
-  });
-
-  var bShopSave = document.getElementById("btnShopSave");
-  if(bShopSave) bShopSave.addEventListener("click", function(){
-    var name = document.getElementById("shName").value.trim();
-    if(!name){ toast("店名不能为空", true); return; }
-    bShopSave.disabled = true;
-    fetch("/api/shops/save",{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({ id: SHOP_EDIT || undefined, name: name,
-        owner: document.getElementById("shOwner").value.trim(),
-        desc: document.getElementById("shDesc").value.trim(),
-        img: SHOP_IMG })})
-      .then(function(r){return r.json();}).then(function(j){
-        if(!j.ok) throw new Error(j.error||"失败");
-        toast("已保存"); SHOP_EDIT = j.shop.id; loadShops();
-      }).catch(function(e){ toast("保存失败：" + e.message, true); })
-      .then(function(){ bShopSave.disabled = false; });
-  });
-
-  var bShopNew = document.getElementById("btnShopNew");
-  if(bShopNew) bShopNew.addEventListener("click", resetShop);
-
-  /* ---------- 意见箱 ---------- */
-  function loadFeedback(){
-    var box = document.getElementById("fbList");
-    if(!box) return;
-    fetch("/api/feedback", {cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
-      if(!j.ok){ box.innerHTML = "<div class='hint'>读取失败</div>"; return; }
-      var badge = document.getElementById("fbUnread");
-      if(badge){ badge.textContent = j.unread + " 条未读"; badge.className = j.unread ? "tag bad" : "tag idle"; }
-      if(!j.list.length){ box.innerHTML = "<div class='hint'>还没有人投递。</div>"; return; }
-      box.innerHTML = j.list.map(function(f){
-        return "<div style='padding:12px 0;border-top:1px solid #b0b0b0'>" +
-          "<div style='display:flex;gap:10px;align-items:center;flex-wrap:wrap'>" +
-            "<span class='tag " + (f.read ? "idle" : "bad") + "'>" + (f.read ? "已读" : "未读") + "</span>" +
-            "<span class='tag ok'>" + (f.category || "其他") + "</span>" +
-            "<span class='hint' style='font-family:Consolas,monospace'>" + new Date(f.at).toLocaleString("zh-CN") + "</span>" +
-            "<span class='hint' style='font-family:Consolas,monospace'>" + String(f.id).toUpperCase() + "</span>" +
-            "<span style='flex:1'></span>" +
-            "<button class='btn sm' data-read='" + f.id + "' data-cur='" + (f.read ? 1 : 0) + "'>" + (f.read ? "标为未读" : "标为已读") + "</button>" +
-            "<button class='btn red sm' data-fdel='" + f.id + "'>删除</button>" +
-          "</div>" +
-          "<div style='margin-top:8px;white-space:pre-wrap;font-size:13.5px;line-height:1.8'>" + escapeHtml(f.content) + "</div>" +
-        "</div>";
-      }).join("");
-
-      Array.prototype.forEach.call(box.querySelectorAll("[data-read]"), function(b){
-        b.addEventListener("click", function(){
-          var read = b.getAttribute("data-cur") !== "1";
-          fetch("/api/feedback/read",{method:"POST",headers:{"Content-Type":"application/json"},
-            body:JSON.stringify({id:b.getAttribute("data-read"), read:read})})
-            .then(function(r){return r.json();}).then(function(res){
-              if(!res.ok) throw new Error(res.error||"失败"); loadFeedback();
-            }).catch(function(e){ toast("操作失败："+e.message,true); });
-        });
-      });
-      Array.prototype.forEach.call(box.querySelectorAll("[data-fdel]"), function(b){
-        b.addEventListener("click", function(){
-          if(!confirm("删除这条意见？")) return;
-          fetch("/api/feedback/delete",{method:"POST",headers:{"Content-Type":"application/json"},
-            body:JSON.stringify({id:b.getAttribute("data-fdel")})})
-            .then(function(r){return r.json();}).then(function(res){
-              if(!res.ok) throw new Error(res.error||"失败"); toast("已删除"); loadFeedback();
-            }).catch(function(e){ toast("删除失败："+e.message,true); });
-        });
-      });
-    }).catch(function(){ box.innerHTML = "<div class='hint'>读取失败</div>"; });
-  }
-
   function escapeHtml(s){
-    return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
-      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
     });
   }
 
@@ -899,111 +660,6 @@
       .then(function(){ bBk.disabled = false; });
   });
 
-  /* ---------- 领地主页内容 ---------- */
-  function lines(v){ return String(v||"").split("\n").map(function(s){return s.trim();}).filter(Boolean); }
-  function pairs(v){
-    return lines(v).map(function(s){
-      var p=s.split("|");
-      return { a:(p[0]||"").trim(), b:(p[1]||"").trim(), c:(p[2]||"").trim() };
-    });
-  }
-
-  function fillSite(c){
-    c = c || {};
-    var h = c.hero || {}, st = c.stats || [], it = c.intro || {}, ru = c.rules || {};
-    $("sTitle").value = h.title || "";
-    $("sSub").value = h.subtitle || "";
-    $("sKicker").value = h.kicker || "";
-    $("sCode").value = c.disclosure || "";
-    var fw = c.foreword || {};
-    $("fwPoemIn").value = (fw.poem || []).join("\n");
-    $("fwWelcomeIn").value = fw.welcome || "";
-    $("fwBodyIn").value = fw.body || "";
-    $("fwSignIn").value = fw.sign || "";
-    $("sStats").value = st.map(function(s){ return [s.v, s.u||"", s.l||""].join("|"); }).join("\n");
-    $("sIntroQuote").value = it.quote || "";
-    $("sIntroRules").value = (it.rules||[]).join("\n");
-    $("sIntroFacts").value = (it.facts||[]).map(function(f){ return [f.t, f.d||""].join("|"); }).join("\n");
-    $("sLandmarks").value = (c.landmarks||[]).map(function(l){ return [l.t, l.d||""].join("|"); }).join("\n");
-    $("sRuleQuote").value = ru.quote || "";
-    $("sRuleItems").value = (ru.items||[]).join("\n");
-    $("sNews").value = (c.news||[]).map(function(n){ return [n.d, n.t].join("|"); }).join("\n");
-  }
-
-  function collectSite(){
-    var stats = pairs($("sStats").value).map(function(p){ return { v:p.a, u:p.b, l:p.c }; });
-    var facts = pairs($("sIntroFacts").value).map(function(p){ return { t:p.a, d:p.b }; });
-    var lms   = pairs($("sLandmarks").value).map(function(p){ return { t:p.a, d:p.b }; });
-    var news  = pairs($("sNews").value).map(function(p){ return { d:p.a, t:p.b }; });
-    return {
-      hero: {
-        title: $("sTitle").value.trim(),
-        subtitle: $("sSub").value.trim(),
-        kicker: $("sKicker").value.trim(),
-      },
-      foreword: {
-        label: "FOREWORD · 引言",
-        poem: lines($("fwPoemIn").value),
-        welcome: $("fwWelcomeIn").value.trim(),
-        body: $("fwBodyIn").value.trim(),
-        sign: $("fwSignIn").value.trim()
-      },
-      stats: stats,
-      intro: {
-        quote: $("sIntroQuote").value.trim(),
-        rules: lines($("sIntroRules").value),
-        facts: facts
-      },
-      landmarks: lms,
-      rules: { quote: $("sRuleQuote").value.trim(), items: lines($("sRuleItems").value) },
-      news: news,
-      disclosure: $("sCode").value.trim()
-    };
-  }
-
-  function loadSite(){
-    fetch("/api/site", {cache:"no-store"}).then(function(r){return r.json();}).then(function(c){
-      if(c && (c.hero || c.stats)){
-        fillSite(c);
-        if(c.hero && c.hero.meta) window.PX_SITE_META = c.hero.meta;
-      } else {
-        // 没有配置过：预填一份默认，方便直接改
-        fillSite({
-          hero: {
-            title:"东北小巴黎",
-            subtitle:"A SMALL TERRITORY, KEPT IN ORDER",
-            kicker:"EST. WEEK 8 · SETTLEMENT OF TWELVE",
-            lead:"北面是嵌着雕像的山，中间是十字主街与一方广场，东门接着仓库与集市，南边是农田与鱼塘。这里不靠浪漫，靠的是<b>每一笔收支都留痕、每一次分红都公示</b>。",
-            meta:[{k:"COORD",v:"120, 64, −340"},{k:"AREA",v:"128 × 64 格"},{k:"POPULATION",v:"12 / 16"},{k:"FOUNDED",v:"第 8 周"}]
-          },
-          stats:[{v:"12",u:"人",l:"RESIDENTS"},{v:"7",u:"座",l:"PUBLIC BUILDINGS"},{v:"42",u:"w",l:"WEEKLY OUTPUT"},{v:"3",u:"家",l:"TRADING HOUSES"}],
-          intro:{quote:"一座从山脚长出来的聚落，<em>按十字轴铺开</em>。北轴通雕像，东西主轴通仓储与集市，四角分置公共、居住与农林。",
-                 rules:["山南平原，北靠雕像山，东接主干道","十字轴 + 四象限，主街宽 5 格，两侧各留 4 格","公共区放在路北 —— 让人愿意过马路"],
-                 facts:[{t:"选址",d:"全图等高线最稀的一片平地，落差不超过三格"},{t:"路网",d:"主轴 13 格路廊，次街 7 格，巷 3 格；街区 24×32"},{t:"公共资产",d:"仓库、工坊、附魔室、农田、鱼塘、集市、雕像广场"}]},
-          landmarks:[{t:"雕像山",d:"山体嵌像，两侧石阶下行至山脚广场"},{t:"中央广场",d:"十字路口，11×11，公告牌与集会所在"},{t:"仓储区",d:"西侧上锁仓库与装卸场，公库所在"},{t:"东门集市",d:"摊位、食堂与交易点，人流最密"},{t:"农林区",d:"15×15 农田与人工鱼塘，食物自给"},{t:"集体宿舍",d:"15×11，八床，新人第一站"}],
-          rules:{quote:"在这里，<em>信任不是靠说的</em>，是靠可查的记录。",
-                 items:["住满 7 天且贡献达标，可获 1 股认购权；前 5 名创始居民额外享 5% 公库分红","公库三把钥匙：执事、会计、监事；单笔超过 5w 需两人同意","每周日晚结算：净利 70% 按股分配，30% 留存；公示编号与游戏内公告牌一致"]},
-          news:[{d:"2026.11.23",t:"第 12 周分红已发放，每股 2.38w，公示编号 PX-W12-7F3A"}],
-          disclosure:"PX-W12-7F3A"
-        });
-        window.PX_SITE_META = [{k:"COORD",v:"120, 64, −340"},{k:"AREA",v:"128 × 64 格"},{k:"POPULATION",v:"12 / 16"},{k:"FOUNDED",v:"第 8 周"}];
-      }
-    }).catch(function(){});
-  }
-
-  var bs=document.getElementById("btnSite");
-  if(bs) bs.addEventListener("click", function(){
-    bs.disabled=true;
-    var payload = collectSite();
-    fetch("/api/site",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({content:payload})})
-      .then(function(r){return r.json();}).then(function(j){
-        if(!j.ok) throw new Error(j.error||"失败");
-        $("siteState").textContent = "已保存 · " + new Date().toLocaleTimeString("zh-CN");
-        toast("主页内容已保存");
-      }).catch(function(e){ $("siteState").textContent = "保存失败：" + e.message; })
-      .then(function(){ bs.disabled=false; });
-  });
-
   /* ---------- 邀请码 ---------- */
   function loadInvites(){
     if(!window.PX_ME) return;
@@ -1017,7 +673,7 @@
       j.invites.forEach(function(inv){
         var d=new Date(Number(inv.created_at)||0);
         var ds=d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
-        h+="<tr><td style='font-family:Consolas,monospace;letter-spacing:1px'>"+inv.code+"</td>"+
+        h+="<tr><td style='font-family:Consolas,monospace;letter-spacing:1px'>"+escapeHtml(inv.code)+"</td>"+
            "<td>"+(inv.used_by?"<span class='tag idle'>已使用</span>":"<span class='tag ok'>可用</span>")+"</td>"+
            "<td style='font-size:12px;color:#5f5f5f'>"+ds+"</td>"+
            "<td>"+(inv.used_by?"":"<button class='btn sm' data-copy='"+inv.code+"'>复制</button>")+"</td></tr>";
@@ -1055,7 +711,6 @@
         window.PX_ME = j.user;
         if (j.user.isAdmin) {
           var bk = document.getElementById("backupPanel"); if (bk) bk.style.display = "";
-          var fbp = document.getElementById("fbPanel"); if (fbp) fbp.style.display = "";
           var ap = document.getElementById("auditPanel"); if (ap) ap.style.display = "";
           var w = document.getElementById("adminResetWrap");
           if (w) w.style.display = "";
@@ -1063,10 +718,7 @@
         load();
         loadInvites();
         initAccount();
-        loadSite();
-        loadShops();
         if (j.user.isAdmin) loadBackups();
-        if (j.user.isAdmin) loadFeedback();
         if (j.user.isAdmin) loadAudit();
       })
       .catch(function(){ location.href = "login.html"; });

@@ -12,10 +12,7 @@ const localdb = require("./local-db.cjs");
 const TABLE = "px_state";
 const USERS = "px_users";
 const INVITES = "px_invites";
-const SITE = "px_site";
-const SHOPS = "px_shops";
 const BACKUPS = "px_backups";
-const FEEDBACK = "px_feedback";
 const AUDIT = "px_audit";
 const SECRET = process.env.AUTH_SECRET || process.env.ADMIN_KEY || "px-local-secret";
 const ADMIN_KEY = process.env.ADMIN_KEY || "";
@@ -79,7 +76,6 @@ const pgDelete = async (table, query) => localdb.delete(table, query);
 
 /* ---------------- 状态读写 ---------------- */
 const seed = () => ({
-  site: { name: "像素聚落 · 股权交易所" },
   companies: [
     {
       id: "c_demo",
@@ -176,8 +172,6 @@ exports.main = async (event) => {
         at: new Date().toISOString(),
         auto: true,
         state: await loadState(),
-        site: (await pgSelect(SITE, "id=eq.home&select=value").catch(() => []))[0]?.value || {},
-        shops: (await pgSelect(SHOPS, "select=value&limit=100").catch(() => [])).map((r) => r.value).filter(Boolean),
         users: await pgSelect(USERS, "select=id,username,is_admin,tv,created_at,pass&limit=500").catch(() => []),
         invites: await pgSelect(INVITES, "select=*&limit=500").catch(() => [])
       };
@@ -323,10 +317,11 @@ exports.main = async (event) => {
       const mine = who.user ? who.user.u : "admin";
       const quota = who.isAdmin ? 50 : 3;
       const unused = await pgSelect(INVITES, "created_by=eq." + encodeURIComponent(mine) + "&used_by=is.null&select=code");
-      if (unused.length >= quota) {
+      const room = quota - unused.length;
+      if (room <= 0) {
         return bad("你手上还有 " + unused.length + " 个没用的邀请码（上限 " + quota + " 个），先用完再生成");
       }
-      const n = Math.max(1, Math.min(5, num(body.count, 1)));
+      const n = Math.max(1, Math.min(5, Math.floor(num(body.count, 1)), room));
       const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
       const made = [];
       for (let i = 0; i < n; i++) {
@@ -347,7 +342,6 @@ exports.main = async (event) => {
 
     if (path === "/state") {
       return ok({
-        site: state.site,
         companies: state.companies.map((c) => ({
           ...c,
           owned: !!(who.user && c.ownerId === who.user.u),
@@ -356,124 +350,12 @@ exports.main = async (event) => {
       });
     }
 
-    /* ---------- 领地主页内容（公开读，管理员写） ---------- */
-    if (path === "/site" && method === "GET") {
-      try {
-        const rows = await pgSelect(SITE, "id=eq.home&select=value");
-        return ok((rows[0] && rows[0].value) || {});
-      } catch (e) {
-        return ok({});
-      }
-    }
-
-    if (path === "/site" && method === "POST") {
-      if (!who.isAdmin) return bad("需要管理员权限", 403);
-      const payload = body && body.content ? body.content : body;
-      if (!payload || typeof payload !== "object") return bad("内容格式不对");
-      await pgInsert(SITE, { id: "home", value: payload, updated_at: Date.now() }, "resolution=merge-duplicates,return=minimal");
-      return ok({ ok: true });
-    }
-
-    /* ---------- 市场店铺 ---------- */
-    if (path === "/shops" && method === "GET") {
-      try {
-        const light = (event.queryStringParameters || {}).light === "1";
-        const rows = await pgSelect(SHOPS, "select=value&order=updated_at.desc&limit=60");
-        const shops = rows.map((r) => r.value).filter(Boolean).map((s) => {
-          if (!light) return s;
-          const o = Object.assign({}, s);
-          o.hasImg = !!o.img;
-          delete o.img;
-          return o;
-        });
-        return ok({ ok: true, shops });
-      } catch (e) {
-        return ok({ ok: true, shops: [] });
-      }
-    }
-
-    // 图片单独取，带缓存头，列表接口就不必背几 MB
-    if (path === "/shops/img" && method === "GET") {
-      const id = String((event.queryStringParameters || {}).id || "");
-      if (!id) return bad("缺少 id");
-      try {
-        const rows = await pgSelect(SHOPS, "id=eq." + encodeURIComponent(id) + "&select=value");
-        const s = rows[0] && rows[0].value;
-        if (!s || !s.img) return bad("没有图片", 404);
-        const m = /^data:(image\/[a-z]+);base64,(.*)$/i.exec(s.img);
-        if (!m) return bad("图片格式不对", 400);
-        return {
-          statusCode: 200,
-          headers: {
-            "Content-Type": m[1],
-            "Cache-Control": "public, max-age=86400",
-            "Access-Control-Allow-Origin": "*"
-          },
-          body: m[2],
-          isBase64Encoded: true
-        };
-      } catch (e) {
-        return bad("读取失败", 500);
-      }
-    }
-
-    if (path === "/shops/save" && method === "POST") {
-      if (!who.user && !who.isAdmin) return bad("请先登录", 401);
-      const b = body || {};
-      const name = String(b.name || "").trim().slice(0, 30);
-      if (!name) return bad("店名不能为空");
-
-      // 权限：管理员随便改；普通用户只能开一家、且只能改自己那家
-      let ownerId = who.user ? who.user.u : "";
-      const all = (await pgSelect(SHOPS, "select=value&limit=100")).map((r) => r.value).filter(Boolean);
-      if (b.id) {
-        const target = all.find((s) => s.id === b.id);
-        if (!target) return bad("店铺不存在", 404);
-        if (!who.isAdmin && target.ownerId !== who.user.u) return bad("这不是你的店铺", 403);
-        // 编辑时保留原归属（管理员改别人的店也不会把店主改掉）
-        if (target.ownerId !== undefined) ownerId = target.ownerId;
-      } else if (!who.isAdmin && all.some((s) => s.ownerId === who.user.u)) {
-        return bad("每个账号只能开一家店（可以编辑自己那家）");
-      }
-
-      const shop = {
-        id: b.id || uid("s"),
-        ownerId,
-        name,
-        owner: String(b.owner || (who.user && who.user.n) || "").trim().slice(0, 20),
-        desc: String(b.desc || "").trim().slice(0, 300),
-        img: String(b.img || ""),
-        updatedAt: new Date().toISOString()
-      };
-      if (shop.img.length > 900000) return bad("图片太大了，换一张小一点的（建议小于 600KB）");
-      await pgInsert(SHOPS, { id: shop.id, value: shop, updated_at: Date.now() }, "resolution=merge-duplicates,return=minimal");
-      await writeAudit(who, body.id ? "编辑店铺" : "新建店铺", shop.name, shop.id);
-      return ok({ ok: true, shop });
-    }
-
-    if (path === "/shops/delete" && method === "POST") {
-      if (!who.user && !who.isAdmin) return bad("请先登录", 401);
-      const id = String((body || {}).id || "");
-      if (!id) return bad("缺少 id");
-      if (!who.isAdmin) {
-        const rows = await pgSelect(SHOPS, "id=eq." + encodeURIComponent(id) + "&select=value");
-        const s = rows[0] && rows[0].value;
-        if (!s) return bad("店铺不存在", 404);
-        if (s.ownerId !== who.user.u) return bad("这不是你的店铺", 403);
-      }
-      await pgDelete(SHOPS, "id=eq." + encodeURIComponent(id));
-      await writeAudit(who, "删除店铺", id, "");
-      return ok({ ok: true });
-    }
-
     /* ---------- 自动/手动备份 ---------- */
     if (path === "/backup/run" && method === "POST") {
       if (!who.isAdmin) return bad("需要管理员权限", 403);
       const snapshot = {
         at: new Date().toISOString(),
         state: await loadState(),
-        site: (await pgSelect(SITE, "id=eq.home&select=value").catch(() => []))[0]?.value || {},
-        shops: (await pgSelect(SHOPS, "select=value&limit=100").catch(() => [])).map((r) => r.value).filter(Boolean),
         users: (await pgSelect(USERS, "select=id,username,is_admin,tv,created_at,pass&limit=500").catch(() => [])),
         invites: (await pgSelect(INVITES, "select=*&limit=500").catch(() => []))
       };
@@ -508,54 +390,6 @@ exports.main = async (event) => {
       } catch (e) {
         return ok({ ok: true, list: [] });
       }
-    }
-
-    /* ---------- 匿名意见箱 ---------- */
-    if (path === "/feedback" && method === "POST") {
-      const b = body || {};
-      const content = String(b.content || "").trim();
-      if (content.length < 4) return bad("内容太短了，至少写 4 个字");
-      if (content.length > 600) return bad("内容太长了，控制在 600 字以内");
-      const rec = {
-        id: "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
-        category: String(b.category || "其他").slice(0, 8),
-        content,
-        read: false,
-        at: new Date().toISOString()
-      };
-      await pgInsert(FEEDBACK, { id: rec.id, value: rec, created_at: Date.now() }, "return=minimal");
-      return ok({ ok: true, id: rec.id });
-    }
-
-    if (path === "/feedback" && method === "GET") {
-      if (!who.isAdmin) return bad("需要管理员权限", 403);
-      try {
-        const rows = await pgSelect(FEEDBACK, "select=value&order=created_at.desc&limit=200");
-        const list = rows.map((r) => r.value).filter(Boolean);
-        return ok({ ok: true, list, unread: list.filter((x) => !x.read).length });
-      } catch (e) {
-        return ok({ ok: true, list: [], unread: 0 });
-      }
-    }
-
-    if (path === "/feedback/read" && method === "POST") {
-      if (!who.isAdmin) return bad("需要管理员权限", 403);
-      const id = String((body || {}).id || "");
-      if (!id) return bad("缺少 id");
-      const rows = await pgSelect(FEEDBACK, "id=eq." + encodeURIComponent(id) + "&select=value");
-      const v = rows[0] && rows[0].value;
-      if (!v) return bad("没有这条意见", 404);
-      v.read = body.read === false ? false : true;
-      await pgInsert(FEEDBACK, { id, value: v, created_at: Date.now() }, "resolution=merge-duplicates,return=minimal");
-      return ok({ ok: true });
-    }
-
-    if (path === "/feedback/delete" && method === "POST") {
-      if (!who.isAdmin) return bad("需要管理员权限", 403);
-      const id = String((body || {}).id || "");
-      if (!id) return bad("缺少 id");
-      await pgDelete(FEEDBACK, "id=eq." + encodeURIComponent(id));
-      return ok({ ok: true });
     }
 
     if (path === "/backup/get" && method === "GET") {
@@ -598,7 +432,7 @@ exports.main = async (event) => {
         tagline: String(body.tagline || "").trim().slice(0, 60),
         code: String(body.code || "").trim(),
         netAsset: num(body.netAsset, 0),
-        payoutRatio: num(body.payoutRatio, 0.7),
+        payoutRatio: Math.max(0, Math.min(1, num(body.payoutRatio, 0.7))),
         currentWeek: num(body.currentWeek, 1),
         shareholders: [
           { name: who.user ? who.user.n : "执事", shares: 6, ratio: 1 },
@@ -619,9 +453,10 @@ exports.main = async (event) => {
       const c = state.companies.find((x) => x.id === body.id);
       if (!c) return bad("公司不存在", 404);
       if (!canEdit(c, who)) return bad("这不是你的公司", 403);
+      if (body.name !== undefined && !String(body.name).trim()) return bad("公司名称不能为空");
       ["name", "tagline", "code"].forEach((k) => { if (body[k] !== undefined) c[k] = String(body[k]).trim(); });
       if (body.netAsset !== undefined) c.netAsset = num(body.netAsset);
-      if (body.payoutRatio !== undefined) c.payoutRatio = num(body.payoutRatio, 0.7);
+      if (body.payoutRatio !== undefined) c.payoutRatio = Math.max(0, Math.min(1, num(body.payoutRatio, 0.7)));
       if (body.currentWeek !== undefined) c.currentWeek = num(body.currentWeek, 1);
       if (body.rebuildShares !== undefined) {
         const n = Math.max(1, num(body.rebuildShares, 10));
@@ -640,7 +475,8 @@ exports.main = async (event) => {
             return {
               name: String(h.name || "").slice(0, 20),
               shares: Math.max(0, num(h.shares)),
-              ratio: +ratio.toFixed(2)
+              ratio: +ratio.toFixed(2),
+              note: String(h.note || "").trim().slice(0, 40)
             };
           });
       }
@@ -694,7 +530,7 @@ exports.main = async (event) => {
       if (!c) return bad("公司不存在", 404);
       if (!canEdit(c, who)) return bad("这不是你的公司", 403);
       const week = num(body.week);
-      if (!week) return bad("周数不能为空");
+      if (!Number.isInteger(week) || week < 1) return bad("周数必须是正整数");
       const income = num(body.income), expense = num(body.expense);
       const net = +(income - expense).toFixed(2);
       const dist = +(net * num(c.payoutRatio, 0.7)).toFixed(2);
@@ -832,6 +668,7 @@ exports.main = async (event) => {
       if (!canEdit(c, who)) return bad("这不是你的公司", 403);
       const app = (c.applications || []).find((a) => a.id === body.appId);
       if (!app) return bad("没有这份申请", 404);
+      if (app.status !== "pending") return bad("这份申请已经处理过了");
       app.status = "rejected";
       await saveState(state);
       return ok({ ok: true });

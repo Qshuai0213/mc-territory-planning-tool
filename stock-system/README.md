@@ -7,7 +7,7 @@
 - `api.cjs`：由原 `functions/api/index.js` 适配，业务接口与鉴权保留；CloudBase SDK/PostgREST 改为本地存储
 - `local-db.cjs`：本地 JSON 行存储，支持原查询语法（eq/is.null/select/order/limit/upsert）
 - `init-db.mjs`：从全量快照初始化 `data/db.json`
-- `public/`：只保留股权交易所的首页、登录/注册、管理后台、样式与像素纹理；原领地介绍/市场/意见箱已移除；Minecraft 像素风、适配手机，API 基地址为 `/stock/api`。旧 `/stock/shares/…` 会 302 到新根路径
+- `public/`：只保留股权交易所的首页、登录/注册、管理后台、样式与像素纹理；原领地介绍/市场/意见箱已移除；后台也已删除领地主页内容、店铺与意见箱，仅保留公司/股东/公告/营收/认购/邀请码/账号/日志/备份；Minecraft 像素风、适配手机，API 基地址为 `/stock/api`。旧 `/stock/shares/…` 会 302 到新根路径
 
 ## 本地启动
 需要 Node.js 20+。私有数据库和包含管理口令的环境变量不要进 Git，也不要放进 `public/`。
