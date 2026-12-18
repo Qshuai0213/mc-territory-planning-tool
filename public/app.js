@@ -741,7 +741,7 @@ function renderTasks() {
   } else {
     html += '<div class="task-list">' + tasks.map(taskCardHtml).join('') + '</div>';
   }
-  html += '<p class="side-tip">' + (isAdmin() ? '只有管理员可以发布、编辑或删除任务；修改会立即同步给所有玩家。' : '任务由管理员发布；想接任务可以按说明参与，具体交付和报酬和发布人确认。') + '</p>';
+  html += '<p class="side-tip">' + (isAdmin() ? '只有管理员可以发布、编辑或删除任务；修改会立即同步给所有玩家。' : (isGuest() ? '任务由管理员发布；登录普通用户账号后可以接取任务，具体交付和报酬和发布人确认。' : '任务由管理员发布；打开任务详情可以接取，接取后按说明完成并和发布人确认交付与报酬。')) + '</p>';
   byId('sidebarBody').innerHTML = html;
 }
 function taskImageSectionHtml(task) {
@@ -785,7 +785,14 @@ function taskClaimSectionHtml(task) {
   return h + '</div>';
 }
 function taskActionHtml(task) {
-  if (!isAdmin()) return '<p class="readonly-note">任务由管理员发布。想接这个任务的话，先按上面的说明准备；具体交付方式和报酬可以和发布人确认。</p>';
+  if (!isAdmin()) {
+    let note;
+    if (isGuest()) note = '任务由管理员发布；访客只读。登录普通用户账号后可以接取任务，具体交付与报酬和发布人确认。';
+    else if (taskIsMine(task)) note = '你已接取这个任务；完成后按说明和发布人确认交付与报酬。';
+    else if (task.claimedBy) note = '这个任务已被其他玩家接取，可以先看看别的悬赏。';
+    else note = '想接这个任务的话，点上面的「接取任务」；接取后按说明完成，并和发布人确认交付与报酬。';
+    return '<p class="readonly-note">' + note + '</p>';
+  }
   return '<div class="admin-box"><div class="action-title">管理任务</div><div class="action-row">' +
     '<button type="button" class="btn-act" data-task-act="edit">编辑任务</button>' +
     '<button type="button" class="btn-act danger" data-task-act="delete">删除任务</button></div>' +
