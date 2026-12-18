@@ -111,7 +111,6 @@ function saveData() {
 }
 function nowIso() { return new Date().toISOString(); }
 const QUESTIONNAIRE_FILE = path.join(DATA_DIR, 'questionnaires.json');
-const QUESTIONNAIRE_SCHEMA_FILE = path.join(DATA_DIR, 'questionnaire-schema.json');
 const QN_DEFAULT_QUESTIONS = [
   { id: 'gameId', kind: 'text', title: '你的游戏 ID', hint: '就是进游戏时，大家叫你的那个名字。', placeholder: '比如：xiaobai_233' },
   { id: 'likes', kind: 'multi', title: '你在游戏里喜欢做什么？', hint: '可以多选，全选也行。喜欢的事，不分大小。', options: ['盖房子 / 搭建筑','种地 / 养殖','挖矿 / 囤物资','跑图 / 探险','做买卖 / 攒钱','红石 / 做装置','张罗活动 / 交朋友','当后勤 / 帮把手','打架 / PvP','其他，我自己说'] },
@@ -121,8 +120,6 @@ const QN_DEFAULT_QUESTIONS = [
   { id: 'pvp', kind: 'single', title: '更喜欢 PvP 一点，还是 PvE 一点？', hint: '选更接近你的那个就好，没有标准答案。', options: ['偏 PvE 一点：一起盖、一起过日子','偏 PvP 一点：有输有赢才带劲','都可以，看伙伴和当时的氛围','随大流，大家选什么我都可以'] },
   { id: 'rules', kind: 'single', title: '是否会遵循组织的一些规则和守则？', hint: '诚实选就好。选“否”也没关系，我们还是可以坐下来聊聊。', options: ['是，愿意一起守规矩','否，我还想再想想'] }
 ];
-const QN_STATUS = ['pending', 'approved', 'chat'];
-const QN_STATUS_LABEL = { pending: '待看', approved: '已通过', chat: '先聊聊' };
 function loadQuestionnaires() {
   try {
     if (!fs.existsSync(QUESTIONNAIRE_FILE)) return [];
@@ -136,46 +133,7 @@ function saveQuestionnaires() {
   fs.renameSync(tmp, QUESTIONNAIRE_FILE);
 }
 function qText(v, max) { return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max); }
-function qnNormalizeSchema(input) {
-  if (!Array.isArray(input)) throw new HttpError(400, '题库格式不对');
-  if (input.length !== QN_DEFAULT_QUESTIONS.length) throw new HttpError(400, '需要保留 0–6 共 7 道题，不能增删题目');
-  const out = [];
-  for (let i = 0; i < QN_DEFAULT_QUESTIONS.length; i++) {
-    const def = QN_DEFAULT_QUESTIONS[i], raw = input[i] || {};
-    if (raw.id !== def.id || (raw.kind && raw.kind !== def.kind)) throw new HttpError(400, '题号或题型不能修改，只能改标题、说明和选项');
-    const title = qText(raw.title, 80); if (!title) throw new HttpError(400, '第 ' + String(i).padStart(2, '0') + ' 题需要填写标题');
-    const hint = qText(raw.hint, 240);
-    const item = { id: def.id, kind: def.kind, title: title, hint: hint };
-    if (def.kind === 'text') {
-      item.placeholder = qText(raw.placeholder, 80) || def.placeholder;
-    } else {
-      if (!Array.isArray(raw.options)) throw new HttpError(400, '第 ' + String(i).padStart(2, '0') + ' 题缺少选项');
-      const opts = [];
-      for (const rawOpt of raw.options) {
-        const s = qText(rawOpt, 60); if (!s) continue;
-        if (opts.indexOf(s) >= 0) throw new HttpError(400, '第 ' + String(i).padStart(2, '0') + ' 题有重复选项：' + s);
-        opts.push(s);
-        if (opts.length >= 30) break;
-      }
-      if (opts.length < 2) throw new HttpError(400, '第 ' + String(i).padStart(2, '0') + ' 题至少需要两个选项');
-      item.options = opts;
-    }
-    out.push(item);
-  }
-  return out;
-}
-function qnLoadSchema() {
-  try {
-    if (fs.existsSync(QUESTIONNAIRE_SCHEMA_FILE)) return qnNormalizeSchema(JSON.parse(fs.readFileSync(QUESTIONNAIRE_SCHEMA_FILE, 'utf8')));
-  } catch (e) { console.error('问卷题库读取失败，已回退默认题库:', e && e.message); }
-  return JSON.parse(JSON.stringify(QN_DEFAULT_QUESTIONS));
-}
-let qnSchema = qnLoadSchema();
-function saveQuestionnaireSchema() {
-  const tmp = QUESTIONNAIRE_SCHEMA_FILE + '.tmp-' + process.pid;
-  fs.writeFileSync(tmp, JSON.stringify(qnSchema, null, 2), 'utf8');
-  fs.renameSync(tmp, QUESTIONNAIRE_SCHEMA_FILE);
-}
+const qnSchema = JSON.parse(JSON.stringify(QN_DEFAULT_QUESTIONS));
 function qnOptions(id) { const q = qnSchema.find(function (x) { return x.id === id; }); return (q && q.options) || []; }
 function qPickMany(v, allowed, label) {
   if (!Array.isArray(v)) throw new HttpError(400, label + ' 至少选一个');
@@ -194,11 +152,6 @@ function qPickOne(v, allowed, label) {
   if (allowed.indexOf(s) < 0) throw new HttpError(400, label + ' 的选项不认识，刷新后再试');
   return s;
 }
-function qCounts() {
-  const c = { total: questionnaires.length, pending: 0, approved: 0, chat: 0 };
-  questionnaires.forEach(function (q) { if (c[q.status] !== undefined) c[q.status]++; });
-  return c;
-}
 async function handleQuestionnaireSubmit(req, res) {
   const b = await readJson(req);
   const gameId = validAccountName(b.gameId);
@@ -216,49 +169,21 @@ async function handleQuestionnaireSubmit(req, res) {
     pvp: qPickOne(a.pvp, qnOptions('pvp'), '第 05 题'),
     rules: qPickOne(a.rules, qnOptions('rules'), '第 06 题')
   };
-  const rec = { id: newId('q_'), gameId: gameId, answers: answers, createdAt: nowIso(), status: 'pending', reviewedAt: null, reviewedBy: null, reviewNote: '' };
+  const rec = { id: newId('q_'), gameId: gameId, answers: answers, createdAt: nowIso() };
   questionnaires.unshift(rec); saveQuestionnaires();
   sendJson(res, 201, { ok: true, id: rec.id, message: '收到啦，谢谢你的认真回答。' });
 }
+async function handleQuestionnaireDelete(req, res, id) {
+  requireAdmin(req);
+  const idx = questionnaires.findIndex(function (q) { return q.id === id; });
+  if (idx < 0) throw new HttpError(404, '找不到这份问卷');
+  questionnaires.splice(idx, 1); saveQuestionnaires();
+  sendJson(res, 200, { ok: true, count: questionnaires.length });
+}
 async function handleQuestionnaireList(req, res) {
   requireAdmin(req);
-  sendJson(res, 200, { ok: true, items: questionnaires, counts: qCounts(), statuses: QN_STATUS_LABEL });
+  sendJson(res, 200, { ok: true, items: questionnaires });
 }
-async function handleQuestionnaireReview(req, res, id) {
-  const admin = requireAdmin(req);
-  const q = questionnaires.find(function (x) { return x.id === id; });
-  if (!q) throw new HttpError(404, '找不到这份问卷');
-  const b = await readJson(req);
-  const status = String(b.status || '');
-  if (QN_STATUS.indexOf(status) < 0) throw new HttpError(400, '审核状态不认识');
-  q.status = status; q.reviewedAt = nowIso(); q.reviewedBy = admin.username; q.reviewNote = qText(b.note, 200);
-  saveQuestionnaires();
-  sendJson(res, 200, { ok: true, item: q, counts: qCounts() });
-}
-async function handleQuestionnaireSchemaSave(req, res) {
-  requireAdmin(req);
-  const b = await readJson(req);
-  qnSchema = qnNormalizeSchema(b.questions);
-  saveQuestionnaireSchema();
-  sendJson(res, 200, { ok: true, questions: qnSchema });
-}
-async function handleQuestionnaireAdminLogin(req, res) {
-  const b = await readJson(req);
-  const username = String(b.username || '').trim().toLowerCase();
-  const password = String(b.password || '');
-  const user = data.users.find(function (u) { return u.username.toLowerCase() === username; });
-  if (!user || !verifyPassword(user, password)) throw new HttpError(401, '用户名或密码不正确');
-  if (!isAdminRole(user)) throw new HttpError(403, '这个账号不是规划台管理员，不能登录问卷管理台');
-  createSession(user.id, res);
-  sendJson(res, 200, { ok: true, username: user.username, displayName: user.displayName || user.username });
-}
-function handleQuestionnaireAdminSession(req, res) {
-  const user = currentUser(req);
-  if (!user) throw new HttpError(401, '请先登录');
-  if (!isAdminRole(user)) throw new HttpError(403, '这个账号不是规划台管理员');
-  sendJson(res, 200, { ok: true, username: user.username, displayName: user.displayName || user.username });
-}
-
 function newId(prefix) { return prefix + crypto.randomBytes(8).toString('hex'); }
 
 function hashPassword(password) {
@@ -1053,13 +978,10 @@ async function handleApi(req, res, url) {
     return sendJson(res, 200, stateFor(user));
   }
   if (p === '/api/questionnaire' && method === 'GET') return sendJson(res, 200, { ok: true, questions: qnSchema });
-  if (p === '/api/questionnaire' && method === 'POST') return await handleQuestionnaireSchemaSave(req, res);
-  if (p === '/api/questionnaire-admin/login' && method === 'POST') return await handleQuestionnaireAdminLogin(req, res);
-  if (p === '/api/questionnaire-admin/session' && method === 'GET') return handleQuestionnaireAdminSession(req, res);
   if (p === '/api/questionnaires' && method === 'POST') return await handleQuestionnaireSubmit(req, res);
   if (p === '/api/questionnaires' && method === 'GET') return await handleQuestionnaireList(req, res);
-  const qm = p.match(/^\/api\/questionnaires\/([^/]+)\/review$/);
-  if (qm && method === 'POST') return await handleQuestionnaireReview(req, res, decodeURIComponent(qm[1]));
+  const qdm = p.match(/^\/api\/questionnaires\/([^/]+)$/);
+  if (qdm && method === 'DELETE') return await handleQuestionnaireDelete(req, res, decodeURIComponent(qdm[1]));
   if (p === '/api/login' && method === 'POST') return await handleLogin(req, res);
   if (p === '/api/logout' && method === 'POST') return await handleLogout(req, res);
   if (p === '/api/account/password' && method === 'POST') return await handlePassword(req, res);

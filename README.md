@@ -31,8 +31,9 @@
 ## 新人问卷
 
 - 入口：`/questionnaire.html`，右上角「管理台」链接到规划台 `/?tab=questionnaires`（管理员登录后直接落到「新人问卷」审核 tab）；登录页的「新人问卷」按钮在新标签页打开问卷。
-- **审核在规划台内**：管理员登录规划台后，管理侧栏出现「新人问卷」tab（也支持 `/?tab=questionnaires` 直达）。可按待看/已通过/先聊聊筛选，点游戏 ID 展开全部回答，留备注并改状态。普通用户没有此 tab，读取答卷接口也是 403。审核状态不会自动开账号，账号仍在「账号」里统一开通。
-- **题目编辑**：从规划台「新人问卷」tab 里的「编辑题目 ↗」进入 `/questionnaire-admin.html#questions`（复用规划台管理员登录会话），可改题目标题、说明、占位和选项（可增删选项、保存后问卷页立即生效）。独立管理台也保留了登录表单：账密与规划台管理员一致，普通账号会被拒绝。
+- **审核在规划台内**：管理员登录规划台后，管理侧栏出现「新人问卷」tab（也支持 `/?tab=questionnaires` 直达）。点游戏 ID 展开全部回答；展开的答卷底部有「删除这份答卷」按钮，确认后删除并立即从列表移除。普通用户没有此 tab，读取/删除答卷接口也是 403。
+- **题目编辑功能已移除**：无题目编辑入口、无独立管理台；题目固定为 `server.mjs` 内的默认 7 题，公开 `GET /api/questionnaire` 只读。
+- **提交成功后的「回规划台」**：直接进入访客预览（`/?guest=1`），不用登录就能看基地地图。`?guest=1` 会写入当天标签页的访客模式并清理 URL 参数，退出访客或刷新行为与「访客阅览」一致。
 - 7 道题（按 0–6 编号）：
   - 0 你的游戏 ID（填空）
   - 1 你在游戏里喜欢做什么（多选，可补一句）
@@ -42,9 +43,9 @@
   - 5 更喜欢 PvP 还是 PvE（单选）
   - 6 是否会遵循组织的一些规则和守则（是 / 否）
 - 提交：`POST /api/questionnaires`，无需登录；答案单独保存在 `DATA_DIR/questionnaires.json`（与地图 `store.json` 分开），没有公开读取接口。
-- 题库：当前题目、说明、选项存于 `DATA_DIR/questionnaire-schema.json`（管理员首次保存时生成）；公开 `GET /api/questionnaire` 读取当前题库，`POST /api/questionnaire`（管理员）保存。固定 0–6 的题号、题型和顺序，不可增删题目；旧答卷仍按原回答显示。
-- 接口：`GET /api/questionnaires`（管理员列表）、`POST /api/questionnaires/:id/review`（管理员标记状态/备注）、`GET/POST /api/questionnaire`（读/存题库）、`POST /api/questionnaire-admin/login`（仅规划台管理员，普通账号 403）、`GET /api/questionnaire-admin/session`。
-- 视觉：问卷页为暖纸底、细线卡片与单一橙色重点，去掉了色块/贴纸堆叠；规划台审核 tab 与原有侧栏同一套字体、颜色和间距；手机端单列、无横向溢出。
+- 题库：固定为 `server.mjs` 的默认 7 题（0–6），无编辑接口；公开 `GET /api/questionnaire` 只读。
+- 接口：`GET /api/questionnaires`（管理员列表）、`DELETE /api/questionnaires/:id`（管理员删除单份答卷）、`GET /api/questionnaire`（只读默认题库）、`POST /api/questionnaires`（公开提交）。原题目编辑/审核状态/管理台登录接口已删除。
+- 视觉：问卷页为暖纸底、细线卡片与单一橙色重点；提交成功后页脚与多余提示已去掉；规划台审核 tab 只展示答卷与删除按钮；手机端单列、无横向溢出。
 
 ## 启动
 
@@ -209,8 +210,7 @@ mc-plan-website/
 ├─ public/
 │  ├─ index.html          登录页 + 地图工作台 + 账号/底图/图例/审批弹窗
 │  ├─ app.js              three.js 地图、彩色图例图钉/道路、审批与验收交互
-│  ├─ questionnaire.html  新人问卷（7 题填答，题库动态读取）
-│  ├─ questionnaire-admin.html 问卷管理台（管理员登录 / 答卷 / 题目编辑）
+│  ├─ questionnaire.html  新人问卷（7 题填答，只读默认题库）
 │  ├─ styles.css
 │  ├─ assets/map-base.png 雪原聚落地图底图（2296 × 1400）
 │  └─ vendor/three.min.js

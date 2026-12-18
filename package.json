@@ -1,6 +1,6 @@
 {
   "name": "mc-plan-website",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "private": true,
   "type": "module",
   "description": "我的世界领地建设规划工具（东北小巴黎规划台）— 多用户 Minecraft 规划、审批与验收网站",
