@@ -350,7 +350,7 @@ function renderQuestionnaires() {
     A.items.forEach(function (it) {
       html += '<details class="qn-card" data-rid="' + esc(it.id) + '"><summary class="qn-summary"><span class="qn-id">' + esc(it.gameId) + '</span><span class="qn-time">' + esc(fmtDateTime(it.createdAt)) + '</span></summary><div class="qn-body">' +
         '<div class="qn-fields">' + qnFieldsHtml(it) + '</div>' +
-        '<div class="qn-actions qn-actions-end"><button type="button" class="btn-act danger" data-qdelete data-rid="' + esc(it.id) + '">删除这份答卷</button></div>' +
+        '<div class="qn-actions qn-actions-end"><button type="button" class="btn-act" data-qcopy data-rid="' + esc(it.id) + '">复制这份问卷</button><button type="button" class="btn-act danger" data-qdelete data-rid="' + esc(it.id) + '">删除这份答卷</button></div>' +
         '</div></details>';
     });
     html += '</div>';
@@ -375,6 +375,50 @@ function loadQuestionnaireReview(force) {
     qReview.loading = false;
     if (isAdmin() && !selectedId) renderSidebar();
   });
+}
+function questionnaireCopyText(it) {
+  const a = (it && it.answers) || {};
+  const lines = ['新人问卷 · ' + (it.gameId || '')];
+  if (it.createdAt) lines.push('提交时间：' + fmtDateTime(it.createdAt));
+  lines.push('');
+  (qReview.schema || []).forEach(function (q, i) {
+    lines.push(String(i).padStart(2, '0') + '. ' + q.title);
+    let val = '';
+    if (q.kind === 'text') val = it.gameId || '';
+    else if (Array.isArray(a[q.id])) val = a[q.id].join('、');
+    else val = a[q.id] || '';
+    lines.push(val || '（未填写）');
+    const extra = a[QN_EXTRA_KEYS[q.id] || ''] || '';
+    if (extra) lines.push('补充：' + extra);
+    lines.push('');
+  });
+  return lines.join('\n').replace(/\n+$/, '') + '\n';
+}
+function legacyCopyText(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '-9999px'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.focus(); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) {}
+  ta.remove();
+  return ok;
+}
+async function copyQuestionnaire(id, btn) {
+  if (!isAdmin() || !id) return;
+  const it = qReview.items.find(function (x) { return x.id === id; });
+  if (!it) return;
+  const text = questionnaireCopyText(it);
+  let ok = false;
+  try {
+    if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); ok = true; }
+  } catch (e) { ok = false; }
+  if (!ok) ok = legacyCopyText(text);
+  if (ok) {
+    showToast('已复制全部问题与答案');
+    if (btn) { const old = btn.textContent; btn.textContent = '已复制'; setTimeout(function () { if (btn.isConnected) btn.textContent = old; }, 1600); }
+  } else {
+    showToast('复制失败，请检查浏览器剪贴板权限后重试', true);
+  }
 }
 async function deleteQuestionnaire(id, btn) {
   if (!isAdmin() || !id) return;
@@ -2322,6 +2366,8 @@ function onSidebarClick(e) {
   }
   const qRefreshEl = e.target.closest ? e.target.closest('[data-qrefresh]') : null;
   if (qRefreshEl) { loadQuestionnaireReview(true); return; }
+  const qCopyEl = e.target.closest ? e.target.closest('[data-qcopy]') : null;
+  if (qCopyEl) { copyQuestionnaire(qCopyEl.dataset.rid, qCopyEl); return; }
   const qDeleteEl = e.target.closest ? e.target.closest('[data-qdelete]') : null;
   if (qDeleteEl) { deleteQuestionnaire(qDeleteEl.dataset.rid, qDeleteEl); return; }
   const legendEditEl = e.target.closest ? e.target.closest('[data-action="legend-edit"]') : null;
