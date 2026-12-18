@@ -50,4 +50,13 @@
     for (var i = 0; i < los.length; i++) los[i].onclick = function () { pxLogout(); };
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', window.pxRenderAuthUI); else window.pxRenderAuthUI();
+
+  // 未登录点「管理后台」直接去登录页，不再先加载 admin 页面再跳回。
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href="admin.html"], a[href="./admin.html"], a[href="/stock/admin.html"]') : null;
+    if (!a) return;
+    if (window.pxToken && window.pxToken()) return;
+    e.preventDefault();
+    location.href = '/stock/login.html';
+  }, true);
 })();
