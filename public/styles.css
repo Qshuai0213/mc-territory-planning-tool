@@ -1027,3 +1027,8 @@ body.is-task-view #btnBaseMap { display: none !important; }
 .task-claim-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
 .task-claim-actions .btn-act { flex: 1 1 auto; justify-content: center; min-height: 36px; }
 
+
+/* ===== 访客没有任务功能（v1.8.3）：隐藏整组视图切换，只保留地标 ===== */
+body.is-guest .sidebar-view-switch { display: none !important; }
+body.is-guest .sidebar-view-switch + .sidebar-body { padding-top: 26px; }
+

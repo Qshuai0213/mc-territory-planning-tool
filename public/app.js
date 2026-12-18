@@ -672,6 +672,7 @@ function renderDetail(item) {
   byId('sidebarBody').innerHTML = html;
 }
 function updateMapViewUI() {
+  if (isGuest() && mapView === 'tasks') { mapView = 'items'; selectedTaskId = null; }
   const tasksView = mapView === 'tasks';
   document.body.classList.toggle('is-task-view', tasksView);
   const tabs = document.querySelectorAll('[data-map-view]');
@@ -685,6 +686,7 @@ function updateMapViewUI() {
 }
 function setMapView(view) {
   const next = view === 'tasks' ? 'tasks' : 'items';
+  if (next === 'tasks' && isGuest()) { updateMapViewUI(); return; }
   if (next === mapView) { updateMapViewUI(); return; }
   mapView = next;
   selectedId = null; selectedTaskId = null;
@@ -705,6 +707,7 @@ function revealTask(task) {
   }
 }
 function selectTask(id, opts) {
+  if (isGuest()) return;
   const task = taskById(id); if (!task) return;
   if (roadDraft) roadDraft = null;
   if (mapView !== 'tasks') { mapView = 'tasks'; updateMapViewUI(); }
@@ -811,7 +814,7 @@ function renderTaskDetail(task) {
   byId('sidebarBody').innerHTML = html;
 }
 function renderSidebar() {
-  if (mapView === 'tasks') {
+  if (mapView === 'tasks' && !isGuest()) {
     if (selectedTaskId) {
       const task = taskById(selectedTaskId);
       if (task) { renderTaskDetail(task); return; }

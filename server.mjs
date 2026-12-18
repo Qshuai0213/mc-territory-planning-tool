@@ -341,7 +341,7 @@ function mapBaseInfo() {
 const GUEST_USER = { id: '__guest__', username: 'guest', displayName: '访客', role: 'guest', createdAt: null };
 function stateForGuest() {
   // 访客仅拿到只读快照：公开事项、图例、底图和用于显示提交人的公开账号信息；不涉及会话或凭据。
-  return { rev: data.rev, serverTime: nowIso(), me: Object.assign({}, GUEST_USER), users: data.users.map(publicUser), legend: data.legend, baseMap: mapBaseInfo(), items: data.items.map(function (i) { return i; }), tasks: data.tasks };
+  return { rev: data.rev, serverTime: nowIso(), me: Object.assign({}, GUEST_USER), users: data.users.map(publicUser), legend: data.legend, baseMap: mapBaseInfo(), items: data.items.map(function (i) { return i; }) };
 }
 function stateFor(user) {
   return {
@@ -776,13 +776,14 @@ async function handleTaskImageDelete(req, res, id) {
   sendJson(res, 200, out);
 }
 function serveTaskImage(req, res, id) {
+  requireUser(req);
   let task;
   try { task = findTask(id); } catch (e) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end('No task image'); return; }
   const img = task.image;
   const fp = img && img.file ? path.join(TASK_IMAGE_DIR, path.basename(img.file)) : '';
   if (!fp || !fs.existsSync(fp)) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end('No task image'); return; }
   const st = fs.statSync(fp);
-  res.writeHead(200, { 'Content-Type': img.mime || 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+  res.writeHead(200, { 'Content-Type': img.mime || 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': 'private, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
   if (req.method === 'HEAD') { res.end(); return; }
   fs.createReadStream(fp).pipe(res);
 }
