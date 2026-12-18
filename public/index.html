@@ -6,7 +6,7 @@
 <title>东北小巴黎规划台</title>
 <meta name="theme-color" content="#1b2823">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 44 44%27%3E%3Crect width=%2744%27 height=%2744%27 rx=%279%27 fill=%27%23192721%27/%3E%3Cpath d=%27M22 5 37 13v18L22 39 7 31V13Z%27 fill=%27%23eab04d%27/%3E%3Cpath d=%27M7 13 22 21v18L7 31Z%27 fill=%27%233c5b4e%27/%3E%3Cpath d=%27M37 13 22 21v18l15-8Z%27 fill=%27%232a463c%27/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261218-3">
+<link rel="stylesheet" href="styles.css?v=20261218-5">
 <style id="territory3d-style">
 .t3d-overlay{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;background:#08110d;color:#f0e6cf}
 .t3d-overlay[hidden]{display:none}
@@ -128,6 +128,10 @@ body.t3d-open{overflow:hidden}
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 15.2 15.2 3.2l5.6 5.6L8.8 20.8z"/><path d="M7.2 14.9 9 16.7M10.3 11.8l1.8 1.8M13.4 8.7l1.8 1.8M16.5 5.6l1.8 1.8"/></svg>
           <span class="tool-tip"><b>测距</b><kbd>M</kbd></span>
         </button>
+        <button class="tool-btn" data-tool="task" aria-label="发布任务 (T)" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="7" width="17" height="13" rx="2.2"/><path d="M9 7V5.3c0-.7.6-1.3 1.3-1.3h3.4c.7 0 1.3.6 1.3 1.3V7"/><path d="M3.5 12.2h17M10 12.2v2.2h4v-2.2"/></svg>
+          <span class="tool-tip"><b>发布任务 · 悬赏</b><kbd>T</kbd></span>
+        </button>
       </div>
 
       <div class="optionsbar glass" id="optionsbar">
@@ -176,6 +180,10 @@ body.t3d-open{overflow:hidden}
     </section>
 
     <aside class="sidebar" aria-label="规划清单与详情">
+      <div class="sidebar-view-switch" id="mapViewSwitch" role="tablist" aria-label="地图查看筛选">
+        <button type="button" class="mv-tab is-active" data-map-view="items" role="tab" aria-selected="true">查看地标<span class="mv-count" id="mvItemCount"></span></button>
+        <button type="button" class="mv-tab" data-map-view="tasks" role="tab" aria-selected="false">查看任务<span class="mv-count" id="mvTaskCount"></span></button>
+      </div>
       <div class="sidebar-body" id="sidebarBody"></div>
     </aside>
   </main>
@@ -234,6 +242,46 @@ body.t3d-open{overflow:hidden}
     <div class="modal-actions">
       <button type="button" class="modal-btn" id="itemDialogCancel">取消</button>
       <button type="submit" class="modal-btn modal-primary" id="itemDialogSubmit">提交审批</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="modal modal-small" id="taskDialog">
+  <form id="taskForm" novalidate>
+    <div class="modal-head">
+      <div><div class="eyebrow" id="taskDialogEyebrow">NEW BOUNTY</div><h2 id="taskDialogTitle">发布任务</h2></div>
+      <button type="button" class="modal-x" id="taskDialogX" aria-label="关闭">×</button>
+    </div>
+    <p class="dialog-sub" id="taskDialogSub"></p>
+    <div class="field">
+      <label for="taskTitle">任务标题 <span>必填 · 最多 40 字</span></label>
+      <input id="taskTitle" type="text" maxlength="40" autocomplete="off" placeholder="例如：帮忙修一条从北门到码头的小路">
+    </div>
+    <div class="field">
+      <label for="taskReward">报酬 <span>必填 · 最多 60 字</span></label>
+      <input id="taskReward" type="text" maxlength="60" autocomplete="off" placeholder="例如：64 钻石 / 一组铁 / 一杯奶茶">
+    </div>
+    <div class="field">
+      <label for="taskDescription">任务说明 <span>必填 · 最多 500 字</span></label>
+      <textarea id="taskDescription" rows="4" maxlength="500" placeholder="说清要做什么、送到哪、什么时候要；可以分多行写。"></textarea>
+    </div>
+    <div class="field" id="taskImageField">
+      <label for="taskImageInput">任务配图 <span>可选 · 1 张 · PNG / JPG / WebP · ≤12 MB</span></label>
+      <div class="item-image-drop" id="taskImageDrop">
+        <div class="item-image-drop-lead">把图片拖到这里，或点击下方选择文件</div>
+        <input id="taskImageInput" type="file" accept="image/png,image/jpeg,image/webp">
+        <div class="item-image-pick" id="taskImagePick" hidden>
+          <img id="taskImagePreview" alt="所选任务配图预览">
+          <div class="item-image-pick-info"><b id="taskImageName"></b><small id="taskImageMeta"></small></div>
+          <button type="button" class="mini-btn" id="taskImageClear">清除所选图片</button>
+        </div>
+      </div>
+      <p class="field-help">像发一张悬赏令：可以附参考图或现场图。发布后也能在任务详情里更换。</p>
+    </div>
+    <div class="cal-error" id="taskDialogError" role="alert" hidden></div>
+    <div class="modal-actions">
+      <button type="button" class="modal-btn" id="taskDialogCancel">取消</button>
+      <button type="submit" class="modal-btn modal-primary" id="taskDialogSubmit">发布任务</button>
     </div>
   </form>
 </dialog>
@@ -341,17 +389,18 @@ body.t3d-open{overflow:hidden}
 </dialog>
 
 <input type="file" id="detailImageInput" accept="image/png,image/jpeg,image/webp" hidden>
+<input type="file" id="taskDetailImageInput" accept="image/png,image/jpeg,image/webp" hidden>
 
 <dialog class="image-viewer-dialog" id="imageViewerDialog" aria-label="建筑情况图片">
   <div class="image-viewer-head">
-    <div><div class="eyebrow">BUILDING PHOTO</div><h2 id="imageViewerTitle">建筑情况图片</h2><p id="imageViewerMeta"></p></div>
+    <div><div class="eyebrow" id="imageViewerEyebrow">BUILDING PHOTO</div><h2 id="imageViewerTitle">建筑情况图片</h2><p id="imageViewerMeta"></p></div>
     <button type="button" class="modal-x" id="imageViewerX" aria-label="关闭">×</button>
   </div>
   <div class="image-viewer-body"><img id="imageViewerImg" alt="建筑情况图片"></div>
 </dialog>
 
 <script src="vendor/three.min.js?v=1"></script>
-<script src="app.js?v=20261218-6"></script>
+<script src="app.js?v=20261218-7"></script>
 <div class="t3d-overlay" id="territory3dOverlay" hidden aria-hidden="true">
   <div class="t3d-bar"><div><b>领地 3D 模型</b><span>左键拖动旋转 · 滚轮缩放 · 右键拖动平移 · WASD 移动 · Esc 返回规划</span></div><button type="button" class="t3d-back" id="territory3dClose">返回规划</button></div>
   <iframe class="t3d-frame" id="territory3dFrame" title="领地 3D 模型" loading="lazy"></iframe>

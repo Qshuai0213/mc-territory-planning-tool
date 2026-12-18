@@ -947,3 +947,71 @@ dialog.image-viewer-dialog::backdrop { background: rgba(4, 8, 6, .8); -webkit-ba
 /* questionnaire delete action */
 .qn-actions-end { justify-content: flex-end; margin-top: 12px; }
 
+/* ===== 地图查看筛选：查看地标 / 查看任务 ===== */
+.sidebar-view-switch { flex: none; display: flex; gap: 6px; padding: 16px 24px 0; position: relative; z-index: 2; }
+.sidebar-view-switch .mv-tab { flex: 1; min-width: 0; height: 38px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 9px; border: 1px solid rgba(30, 49, 38, .14); border-radius: 10px; background: rgba(255, 253, 247, .55); color: #58695b; font-size: 12.5px; font-weight: 600; letter-spacing: .01em; cursor: pointer; white-space: nowrap; transition: background .15s, border-color .15s, color .15s, box-shadow .15s; }
+.sidebar-view-switch .mv-tab:hover { background: rgba(255, 253, 247, .92); border-color: rgba(30, 49, 38, .26); color: #263e31; }
+.sidebar-view-switch .mv-tab.is-active { background: #233d31; border-color: #233d31; color: #f5eedb; box-shadow: 0 3px 10px rgba(20, 36, 27, .16); }
+.sidebar-view-switch .mv-count { font-family: var(--font-mono); font-size: 10px; font-weight: 500; opacity: .64; }
+.sidebar-view-switch .mv-count:empty { display: none; }
+.sidebar-view-switch .mv-tab.is-active .mv-count { opacity: .72; }
+.sidebar-view-switch + .sidebar-body { padding-top: 18px; }
+@media (max-width: 1220px) { .sidebar-view-switch { padding: 14px 19px 0; } }
+@media (max-width: 1040px) { .sidebar-view-switch + .sidebar-body { padding-top: 15px; } }
+
+/* 工具条：任务发布工具仅管理员；任务视图隐藏地标专用工具 */
+.tool-btn[data-tool="task"] { display: none; }
+body.is-admin .tool-btn[data-tool="task"] { display: grid; }
+body.is-task-view .top-legend { display: none; }
+body.is-task-view .tool-btn[data-tool="building"],
+body.is-task-view .tool-btn[data-tool="road"],
+body.is-task-view .tool-btn[data-tool="zone"],
+body.is-task-view #btnTilt,
+body.is-task-view #btnUndo,
+body.is-task-view #btnRedo,
+body.is-task-view #btnBaseMap { display: none !important; }
+
+/* ===== 悬赏任务侧栏看板 ===== */
+.task-new-btn { flex: none; height: 32px; padding: 0 11px; margin-top: 4px; border: 1px solid #233d31; border-radius: 9px; background: #233d31; color: #f6efdd; font-size: 11.5px; font-weight: 600; letter-spacing: .01em; cursor: pointer; white-space: nowrap; transition: background .15s, border-color .15s; }
+.task-new-btn:hover { background: #2e5141; border-color: #2e5141; }
+.task-pick-banner { display: flex; flex-direction: column; gap: 3px; margin: 0 0 12px; padding: 10px 11px; border: 1px solid rgba(198, 145, 47, .42); border-radius: 10px; background: rgba(234, 176, 77, .15); color: #735227; font-size: 11.5px; line-height: 1.55; }
+.task-pick-banner b { color: #5c3d15; font-size: 12px; }
+.task-list { display: flex; flex-direction: column; gap: 9px; }
+.task-card { display: block; width: 100%; padding: 12px; border: 1px solid rgba(29, 46, 36, .13); border-radius: 13px; background: rgba(255, 253, 247, .78); color: inherit; text-align: left; font: inherit; cursor: pointer; transition: background .15s, border-color .15s, box-shadow .15s, transform .15s; }
+.task-card:hover { background: #fffdf8; border-color: rgba(29, 46, 36, .29); box-shadow: 0 5px 16px rgba(53, 42, 22, .07); }
+.task-card:active { transform: translateY(1px); }
+.task-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.task-kind { display: inline-flex; align-items: center; gap: 5px; color: #86601f; font-size: 10px; font-weight: 700; letter-spacing: .1em; }
+.task-kind::before { content: ''; display: block; width: 6px; height: 6px; border-radius: 50%; background: #eab04d; box-shadow: 0 0 0 2px rgba(234, 176, 77, .2); }
+.task-card-time { color: #9c9e8d; font-family: var(--font-mono); font-size: 10px; white-space: nowrap; }
+.task-card-body { display: flex; align-items: flex-start; gap: 10px; }
+.task-card-copy { flex: 1; min-width: 0; }
+.task-card-title { margin: 0 0 6px; color: #1b2e25; font-size: 15px; font-weight: 700; line-height: 1.45; letter-spacing: .005em; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.task-reward-line { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.task-reward-line span { color: #95866c; font-size: 10px; font-weight: 500; letter-spacing: .06em; }
+.task-reward-line b { color: #a45f1b; font-size: 16px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.task-card-thumb { flex: none; width: 62px; height: 62px; object-fit: cover; border: 1px solid rgba(30, 49, 38, .13); border-radius: 10px; background: #eee3cc; }
+.task-card-desc { margin: 8px 0 9px; color: #697666; font-size: 11.8px; line-height: 1.68; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.task-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #90927f; font-size: 10.5px; line-height: 1.5; }
+.task-card-go { color: #4e6f5c; font-weight: 600; white-space: nowrap; }
+.task-pill { display: inline-flex; align-items: center; height: 23px; padding: 0 8px; border: 1px solid rgba(190, 138, 48, .3); border-radius: 6px; background: rgba(234, 176, 77, .16); color: #7d551d; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.task-reward-card { background: linear-gradient(135deg, #fff7e6 0%, #fbf0da 100%); border-color: rgba(190, 139, 49, .28); }
+.task-reward-card .detail-label { color: #9a7b4b; }
+.task-reward-value { margin-top: 2px; color: #855116; font-family: "Songti SC", "Noto Serif SC", Georgia, serif; font-size: 27px; font-weight: 600; line-height: 1.36; letter-spacing: .01em; overflow-wrap: anywhere; white-space: pre-wrap; }
+.task-reward-sub { margin-top: 5px; color: #9a8967; font-size: 10.5px; line-height: 1.55; }
+.task-desc-text { color: #2d4336; font-size: 13px; line-height: 1.85; overflow-wrap: anywhere; white-space: pre-wrap; }
+.task-detail .readonly-note { margin-top: 13px; }
+#taskDialog .field { margin-top: 14px; }
+#taskDialog .field + .field { margin-top: 14px; }
+#taskDialog #taskDescription { min-height: 96px; }
+@media (max-width: 520px) {
+  .task-card { padding: 11px; }
+  .task-card-title { font-size: 14.5px; }
+  .task-card-thumb { width: 54px; height: 54px; }
+}
+
+
+/* 暖色弹窗内的图片选择按钮：修正 mini-btn 深色配色导致的低对比度 */
+.item-image-pick .mini-btn { color: #365143; border-color: rgba(30, 49, 38, .22); background: rgba(255, 253, 247, .82); }
+.item-image-pick .mini-btn:hover { background: #fffdf7; border-color: rgba(30, 49, 38, .36); }
+

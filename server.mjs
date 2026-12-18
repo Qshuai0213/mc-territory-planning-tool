@@ -15,6 +15,7 @@ const DATA_FILE = process.env.MC_DATA_FILE ? path.resolve(process.env.MC_DATA_FI
 const DATA_DIR = path.dirname(DATA_FILE);
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 const ITEM_IMAGE_DIR = path.join(DATA_DIR, 'item-images');
+const TASK_IMAGE_DIR = path.join(DATA_DIR, 'task-images');
 const PORT = Number(process.env.PORT || 3210);
 const HOST = process.env.HOST || '0.0.0.0';
 const ADMIN_USERNAME = String(process.env.ADMIN_USERNAME || 'admin').trim().toLowerCase() || 'admin';
@@ -90,7 +91,7 @@ class HttpError extends Error {
 
 /* ————————————————————— 数据存储 ————————————————————— */
 function emptyData() {
-  return { version: 1, rev: 0, users: [], items: [], sessions: {}, legend: defaultLegend(), baseMap: null };
+  return { version: 1, rev: 0, users: [], items: [], tasks: [], sessions: {}, legend: defaultLegend(), baseMap: null };
 }
 function loadData() {
   fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
@@ -102,6 +103,7 @@ function loadData() {
   }
   if (!d.sessions || typeof d.sessions !== 'object') d.sessions = {};
   if (!Number.isFinite(d.rev)) d.rev = 0;
+  if (!Array.isArray(d.tasks)) d.tasks = [];
   return d;
 }
 function saveData() {
@@ -338,7 +340,7 @@ function mapBaseInfo() {
 const GUEST_USER = { id: '__guest__', username: 'guest', displayName: '访客', role: 'guest', createdAt: null };
 function stateForGuest() {
   // 访客仅拿到只读快照：公开事项、图例、底图和用于显示提交人的公开账号信息；不涉及会话或凭据。
-  return { rev: data.rev, serverTime: nowIso(), me: Object.assign({}, GUEST_USER), users: data.users.map(publicUser), legend: data.legend, baseMap: mapBaseInfo(), items: data.items.map(function (i) { return i; }) };
+  return { rev: data.rev, serverTime: nowIso(), me: Object.assign({}, GUEST_USER), users: data.users.map(publicUser), legend: data.legend, baseMap: mapBaseInfo(), items: data.items.map(function (i) { return i; }), tasks: data.tasks };
 }
 function stateFor(user) {
   return {
@@ -348,7 +350,8 @@ function stateFor(user) {
     users: data.users.map(publicUser),
     legend: data.legend,
     baseMap: mapBaseInfo(),
-    items: itemsForUser(user)
+    items: itemsForUser(user),
+    tasks: data.tasks
   };
 }
 function bumpSave() {
@@ -643,6 +646,117 @@ async function handleItemImageDelete(req, res, id) {
   addHistory(item, user, 'image_remove', '移除建筑情况图片');
   bumpSave();
   sendJson(res, 200, stateFor(user));
+}
+/* ————————————————————— 悬赏任务（管理员发布，地图显示） ————————————————————— */
+function cleanTaskDescription(v) {
+  return String(v == null ? '' : v).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+function validTaskTitle(v) {
+  const s = cleanName(v);
+  if (!s) throw new HttpError(400, '请填写任务标题');
+  if (s.length > 40) throw new HttpError(400, '任务标题最多 40 个字');
+  return s;
+}
+function validTaskReward(v) {
+  const s = cleanName(v);
+  if (!s) throw new HttpError(400, '请填写任务报酬');
+  if (s.length > 60) throw new HttpError(400, '任务报酬最多 60 个字');
+  return s;
+}
+function validTaskDescription(v) {
+  const s = cleanTaskDescription(v);
+  if (!s) throw new HttpError(400, '请填写任务说明');
+  if (s.length > 500) throw new HttpError(400, '任务说明最多 500 个字');
+  return s;
+}
+function findTask(id) {
+  const t = data.tasks.find(function (x) { return x.id === id; });
+  if (!t) throw new HttpError(404, '找不到这个任务，可能已被删除');
+  return t;
+}
+function unlinkTaskImage(task) {
+  const f = task && task.image && task.image.file ? path.basename(String(task.image.file)) : '';
+  if (!f) return;
+  try { fs.unlinkSync(path.join(TASK_IMAGE_DIR, f)); } catch (e) {}
+}
+async function handleCreateTask(req, res) {
+  const admin = requireAdmin(req);
+  const b = await readJson(req);
+  const title = validTaskTitle(b.title);
+  const reward = validTaskReward(b.reward);
+  const description = validTaskDescription(b.description);
+  const x = Number(b.x), y = Number(b.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > MAP_W || y < 0 || y > MAP_H) throw new HttpError(400, '请在地图上选择任务位置');
+  const now = nowIso();
+  const task = { id: newId('t_'), title: title, description: description, reward: reward, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, createdBy: admin.id, createdAt: now, updatedAt: now, image: null };
+  data.tasks.push(task);
+  bumpSave();
+  const out = stateFor(admin); out.taskId = task.id;
+  sendJson(res, 200, out);
+}
+async function handlePatchTask(req, res, id) {
+  const admin = requireAdmin(req);
+  const task = findTask(id);
+  const b = await readJson(req);
+  task.title = b.title === undefined ? task.title : validTaskTitle(b.title);
+  task.reward = b.reward === undefined ? task.reward : validTaskReward(b.reward);
+  task.description = b.description === undefined ? task.description : validTaskDescription(b.description);
+  task.updatedAt = nowIso();
+  bumpSave();
+  const out = stateFor(admin); out.taskId = task.id;
+  sendJson(res, 200, out);
+}
+async function handleDeleteTask(req, res, id) {
+  const admin = requireAdmin(req);
+  const task = findTask(id);
+  unlinkTaskImage(task);
+  data.tasks.splice(data.tasks.indexOf(task), 1);
+  bumpSave();
+  const out = stateFor(admin); out.deletedTaskId = id;
+  sendJson(res, 200, out);
+}
+async function handleTaskImageUpload(req, res, id) {
+  const admin = requireAdmin(req);
+  const task = findTask(id);
+  const buf = await readBinaryBody(req, MAX_ITEM_IMAGE_BYTES);
+  if (!buf || buf.length < 32) throw new HttpError(400, '图片内容为空或不完整');
+  let ext = '', mime = '';
+  if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 && buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a) { ext = 'png'; mime = 'image/png'; }
+  else if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) { ext = 'jpg'; mime = 'image/jpeg'; }
+  else if (buf.length >= 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') { ext = 'webp'; mime = 'image/webp'; }
+  else throw new HttpError(400, '只支持 PNG、JPG 或 WebP 图片');
+  let originalName = '';
+  try { originalName = decodeURIComponent(String(req.headers['x-file-name'] || '')); } catch (e) { originalName = ''; }
+  originalName = path.basename(originalName).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 120) || ('任务配图.' + ext);
+  fs.mkdirSync(TASK_IMAGE_DIR, { recursive: true });
+  const fileName = 'task-' + Date.now() + '-' + crypto.randomBytes(6).toString('hex') + '.' + ext;
+  const dest = path.join(TASK_IMAGE_DIR, fileName), tmpPath = dest + '.part-' + process.pid;
+  fs.writeFileSync(tmpPath, buf); fs.renameSync(tmpPath, dest);
+  const oldFile = task.image && task.image.file ? path.basename(task.image.file) : '';
+  task.image = { file: fileName, mime: mime, size: buf.length, version: Date.now(), originalName: originalName, uploadedAt: nowIso(), uploadedBy: admin.username, uploadedByName: admin.displayName };
+  task.updatedAt = nowIso();
+  bumpSave();
+  if (oldFile && oldFile !== fileName) { try { fs.unlinkSync(path.join(TASK_IMAGE_DIR, oldFile)); } catch (e) {} }
+  const out = stateFor(admin); out.taskId = task.id;
+  sendJson(res, 200, out);
+}
+async function handleTaskImageDelete(req, res, id) {
+  const admin = requireAdmin(req);
+  const task = findTask(id);
+  if (task.image) { unlinkTaskImage(task); delete task.image; task.updatedAt = nowIso(); bumpSave(); }
+  const out = stateFor(admin); out.taskId = task.id;
+  sendJson(res, 200, out);
+}
+function serveTaskImage(req, res, id) {
+  let task;
+  try { task = findTask(id); } catch (e) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end('No task image'); return; }
+  const img = task.image;
+  const fp = img && img.file ? path.join(TASK_IMAGE_DIR, path.basename(img.file)) : '';
+  if (!fp || !fs.existsSync(fp)) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end('No task image'); return; }
+  const st = fs.statSync(fp);
+  res.writeHead(200, { 'Content-Type': img.mime || 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+  if (req.method === 'HEAD') { res.end(); return; }
+  fs.createReadStream(fp).pipe(res);
 }
 async function handleLogout(req, res) {
   clearSession(req, res);
@@ -976,6 +1090,20 @@ async function handleApi(req, res, url) {
     const user = currentUser(req);
     if (!user) throw new HttpError(401, '请先登录');
     return sendJson(res, 200, stateFor(user));
+  }
+  if (p === '/api/tasks' && method === 'POST') return await handleCreateTask(req, res);
+  const timg = p.match(/^\/api\/tasks\/([^/]+)\/image$/);
+  if (timg) {
+    const tid = decodeURIComponent(timg[1]);
+    if (method === 'GET' || method === 'HEAD') return serveTaskImage(req, res, tid);
+    if (method === 'POST') return await handleTaskImageUpload(req, res, tid);
+    if (method === 'DELETE') return await handleTaskImageDelete(req, res, tid);
+  }
+  const tmatch = p.match(/^\/api\/tasks\/([^/]+)$/);
+  if (tmatch) {
+    const tid = decodeURIComponent(tmatch[1]);
+    if (method === 'PATCH') return await handlePatchTask(req, res, tid);
+    if (method === 'DELETE') return await handleDeleteTask(req, res, tid);
   }
   if (p === '/api/questionnaire' && method === 'GET') return sendJson(res, 200, { ok: true, questions: qnSchema });
   if (p === '/api/questionnaires' && method === 'POST') return await handleQuestionnaireSubmit(req, res);

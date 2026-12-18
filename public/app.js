@@ -34,10 +34,12 @@ const STATUS_DESC = {
   zoning: '独立的区域规划，由管理员直接绘制和管理，不参与建设或验收流程。'
 };
 
-let server = { rev: -1, me: null, users: [], items: [] };
+let server = { rev: -1, me: null, users: [], items: [], tasks: [] };
 let usersById = new Map();
 let activeTab = 'all';
 let selectedId = null;
+let mapView = 'items'; // 'items' 查看地标 | 'tasks' 查看任务
+let selectedTaskId = null;
 let currentTool = 'pan';
 let roadDraft = null;
 let measureDraft = null, measureResult = null;
@@ -49,6 +51,7 @@ let pollBusy = false;
 let lastSyncAt = null;
 let itemDialogCtx = null;
 let itemDialogImageFile = null, itemDialogImageObjectUrl = '', detailImageTargetId = '';
+let taskDialogCtx = null, taskDialogImageFile = null, taskDialogImageObjectUrl = '', taskImageTargetId = '';
 let noteCtx = null;
 let currentHoverMap = null;
 let gridVisible = true;
@@ -124,6 +127,7 @@ function isMine(item) { return !!(server.me && item.createdBy === server.me.id);
 function isPublicStatus(s) { return s === 'in_progress' || s === 'acceptance_pending' || s === 'completed' || s === 'imported' || s === 'zoning'; }
 function getUser(id) { return usersById.get(id) || { id: id, username: 'unknown', displayName: '未知用户', role: 'user' }; }
 function itemById(id) { return server.items.find(function (i) { return i.id === id; }) || null; }
+function taskById(id) { return (server.tasks || []).find(function (t) { return t.id === id; }) || null; }
 function chosenItem() { return selectedId ? itemById(selectedId) : null; }
 function toBlock(px, py) {
   return { x: CAL.centerX + (px - MAP_W / 2) / CAL.pxPerBlock, z: CAL.centerZ + (py - MAP_H / 2) / CAL.pxPerBlock };
@@ -203,13 +207,38 @@ async function apiUploadItemImage(itemId, file) {
   if (!res.ok) { const err = new Error((data && data.error) || ('图片上传失败（' + res.status + '）')); err.status = res.status; err.data = data; throw err; }
   return data;
 }
-function openImageViewer(item) {
+function taskImageUrl(task) {
+  return task && task.image ? '/api/tasks/' + encodeURIComponent(task.id) + '/image?v=' + encodeURIComponent(task.image.version || 0) : '';
+}
+function validateTaskImageFile(file) {
+  if (!file) return '请选择一张任务配图';
+  const type = String(file.type || '').toLowerCase();
+  const name = String(file.name || '').toLowerCase();
+  const typeOk = type === 'image/png' || type === 'image/jpeg' || type === 'image/jpg' || type === 'image/webp' || (type === '' && /\.(png|jpe?g|webp)$/.test(name));
+  if (!typeOk) return '任务配图只支持 PNG、JPG 或 WebP 图片';
+  if (file.size > 12 * 1024 * 1024) return '任务配图不能超过 12 MB，请压缩或换一张';
+  if (!(file.size > 0)) return '图片内容为空';
+  return '';
+}
+async function apiUploadTaskImage(taskId, file) {
+  let res;
+  try { res = await fetch('/api/tasks/' + encodeURIComponent(taskId) + '/image', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': file.type || 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name || '任务配图') }, body: file }); }
+  catch (e) { const err = new Error('无法连接服务器，请确认网站服务正在运行'); err.network = true; throw err; }
+  let data = null; try { data = await res.json(); } catch (e) {}
+  if (!res.ok) { const err = new Error((data && data.error) || ('配图上传失败（' + res.status + '）')); err.status = res.status; err.data = data; throw err; }
+  return data;
+}
+function openImageViewer(item, kind) {
   if (!item || !item.image) return;
   const d = byId('imageViewerDialog'); if (!d) return;
-  byId('imageViewerTitle').textContent = item.name || '建筑情况图片';
+  const isTask = kind === 'task';
+  const fallback = isTask ? '任务配图' : '建筑情况图片';
+  const eyebrow = byId('imageViewerEyebrow'); if (eyebrow) eyebrow.textContent = isTask ? 'TASK IMAGE · 任务配图' : 'BUILDING PHOTO';
+  d.setAttribute('aria-label', fallback);
+  byId('imageViewerTitle').textContent = (isTask ? (item.title || '任务配图') : (item.name || fallback));
   const img = item.image;
-  byId('imageViewerMeta').textContent = (img.originalName || '建筑情况图片') + ' · ' + fileSizeLabel(img.size) + ' · 上传者 ' + (img.uploadedByName || img.uploadedBy || '—') + ' · ' + fmtDateTime(img.uploadedAt || item.updatedAt || '');
-  const el = byId('imageViewerImg'); el.src = itemImageUrl(item); el.alt = (item.name || '建筑') + ' 的情况图片';
+  byId('imageViewerMeta').textContent = (img.originalName || fallback) + ' · ' + fileSizeLabel(img.size) + ' · 上传者 ' + (img.uploadedByName || img.uploadedBy || '—') + ' · ' + fmtDateTime(img.uploadedAt || item.updatedAt || '');
+  const el = byId('imageViewerImg'); el.src = isTask ? taskImageUrl(item) : itemImageUrl(item); el.alt = isTask ? ((item.title || '任务') + ' 的配图') : ((item.name || '建筑') + ' 的情况图片');
   if (d.open) d.close(); d.showModal();
 }
 function setSyncState(kind, text) {
@@ -640,7 +669,119 @@ function renderDetail(item) {
   html += '<p class="side-tip">' + (admin ? (item.type === 'zone' ? '管理员视角：区域规划可直接编辑、拖动或删除，不参与审批、建设和验收状态。' : '管理员视角：可以看到提交人，并直接审批、设置状态或删除。') : '图例颜色表示当前阶段或建筑类别；其他玩家提交的规划也可以在地图和清单中查看。') + '</p>';
   byId('sidebarBody').innerHTML = html;
 }
+function updateMapViewUI() {
+  const tasksView = mapView === 'tasks';
+  document.body.classList.toggle('is-task-view', tasksView);
+  const tabs = document.querySelectorAll('[data-map-view]');
+  for (let i = 0; i < tabs.length; i++) {
+    const active = tabs[i].dataset.mapView === mapView;
+    tabs[i].classList.toggle('is-active', active);
+    tabs[i].setAttribute('aria-selected', active ? 'true' : 'false');
+  }
+  const ic = byId('mvItemCount'); if (ic) ic.textContent = String((server.items || []).length);
+  const tc = byId('mvTaskCount'); if (tc) tc.textContent = String((server.tasks || []).length);
+}
+function setMapView(view) {
+  const next = view === 'tasks' ? 'tasks' : 'items';
+  if (next === mapView) { updateMapViewUI(); return; }
+  mapView = next;
+  selectedId = null; selectedTaskId = null;
+  roadDraft = null; areaDraft = null; zoneResizeDrag = null; measureDraft = null; measureResult = null;
+  currentTool = 'select';
+  updateMapViewUI();
+  syncToolButtons(); updateOptionsBar(); renderSidebar(); scrollSidebarTop(); scheduleOverlay(); updateCursor(currentHoverMap);
+}
+function revealTask(task) {
+  if (!task || !camera) return;
+  const st = byId('stage');
+  const w = st.clientWidth, h = st.clientHeight;
+  const halfX = Math.max(80, (w / 2 - 100) / view.scale);
+  const halfY = Math.max(80, (h / 2 - 90) / (view.scale * Math.max(0.35, Math.cos(view.tilt))));
+  if (Math.abs(task.x - view.cx) > halfX || Math.abs(task.y - view.cy) > halfY) {
+    view.cx = clamp(task.x, 0, MAP_W); view.cy = clamp(task.y, 0, MAP_H);
+    syncCamera(); scheduleRender();
+  }
+}
+function selectTask(id, opts) {
+  const task = taskById(id); if (!task) return;
+  if (roadDraft) roadDraft = null;
+  if (mapView !== 'tasks') { mapView = 'tasks'; updateMapViewUI(); }
+  if (currentTool !== 'select') { currentTool = 'select'; syncToolButtons(); updateOptionsBar(); }
+  selectedId = null; selectedTaskId = task.id;
+  if (opts && opts.reveal) revealTask(task);
+  renderSidebar(); scrollSidebarTop(); scheduleOverlay(); updateCursor(currentHoverMap);
+}
+function taskCardHtml(task) {
+  const publisher = getUser(task.createdBy);
+  const img = task.image ? '<img class="task-card-thumb" src="' + esc(taskImageUrl(task)) + '" alt="' + esc((task.title || '任务') + ' 的配图') + '" loading="lazy">' : '';
+  const desc = String(task.description || '').replace(/\s+/g, ' ').trim();
+  return '<button type="button" class="task-card" data-task-id="' + esc(task.id) + '">' +
+    '<div class="task-card-top"><span class="task-kind">悬赏任务</span><span class="task-card-time">' + esc(fmtShort(task.updatedAt || task.createdAt)) + '</span></div>' +
+    '<div class="task-card-body"><div class="task-card-copy"><div class="task-card-title">' + esc(task.title) + '</div>' +
+    '<div class="task-reward-line"><span>报酬</span><b>' + esc(task.reward) + '</b></div></div>' + img + '</div>' +
+    '<div class="task-card-desc">' + esc(desc) + '</div>' +
+    '<div class="task-card-foot"><span>' + esc(publisher.displayName) + ' 发布</span><span class="task-card-go">查看详情 ›</span></div></button>';
+}
+function renderTasks() {
+  const tasks = (server.tasks || []).slice().sort(function (a, b) {
+    return String(b.createdAt || '').localeCompare(String(a.createdAt || '')) || String(b.id).localeCompare(String(a.id));
+  });
+  let html = '<div class="side-head"><div><div class="eyebrow">BOUNTY BOARD</div><h2>悬赏任务</h2></div>' +
+    (isAdmin() ? '<button type="button" class="task-new-btn" data-task-new>＋ 发布任务</button>' : '') + '</div>';
+  html += '<p class="side-desc">管理员在地图上发布的悬赏。点任务卡片或地图标记，查看说明、报酬和配图。</p>';
+  if (currentTool === 'task') html += '<div class="task-pick-banner"><b>正在选择任务位置…</b><span>在地图上点击要挂任务的位置，随后填写标题、报酬、说明和配图；Esc 取消。</span></div>';
+  if (!tasks.length) {
+    html += '<div class="empty-note"><h3>还没有悬赏任务</h3>' +
+      (isAdmin() ? '点右上角「＋ 发布任务」，在地图上选个位置发布第一张悬赏令。' : '管理员发布任务后会出现在这里和地图上。') + '</div>';
+  } else {
+    html += '<div class="task-list">' + tasks.map(taskCardHtml).join('') + '</div>';
+  }
+  html += '<p class="side-tip">' + (isAdmin() ? '只有管理员可以发布、编辑或删除任务；修改会立即同步给所有玩家。' : '任务由管理员发布；想接任务可以按说明参与，具体交付和报酬和发布人确认。') + '</p>';
+  byId('sidebarBody').innerHTML = html;
+}
+function taskImageSectionHtml(task) {
+  const img = task.image;
+  if (!img && !isAdmin()) return '';
+  let h = '<div class="detail-card detail-photo-card task-photo-card"><div class="detail-label">TASK IMAGE · 任务配图</div>';
+  if (img) {
+    h += '<button type="button" class="detail-photo-btn" data-action="task-view-image" title="点击查看大图" aria-label="查看任务配图大图"><img src="' + esc(taskImageUrl(task)) + '" alt="' + esc((task.title || '任务') + ' 的配图') + '" loading="lazy"></button>';
+    h += '<div class="detail-photo-meta"><span>' + esc(img.originalName || '任务配图') + ' · ' + esc(fileSizeLabel(img.size)) + '</span><span>上传：' + esc(img.uploadedByName || img.uploadedBy || '管理员') + ' · ' + esc(fmtDateTime(img.uploadedAt || task.updatedAt || '')) + '</span></div>';
+  } else {
+    h += '<div class="detail-photo-empty">还没有任务配图。上传一张参考图或现场图，让大家更快看懂要做什么。</div>';
+  }
+  if (isAdmin()) {
+    h += '<div class="detail-photo-actions"><button type="button" class="btn-act" data-task-act="image-upload">' + (img ? '更换图片' : '上传配图') + '</button>' + (img ? '<button type="button" class="btn-act danger" data-task-act="image-remove">移除图片</button>' : '') + '</div>';
+    h += '<div class="direct-hint">支持 PNG / JPG / WebP，单张不超过 12 MB；每个任务保留 1 张配图。</div>';
+  }
+  return h + '</div>';
+}
+function taskActionHtml(task) {
+  if (!isAdmin()) return '<p class="readonly-note">任务由管理员发布。想接这个任务的话，先按上面的说明准备；具体交付方式和报酬可以和发布人确认。</p>';
+  return '<div class="admin-box"><div class="action-title">管理任务</div><div class="action-row">' +
+    '<button type="button" class="btn-act" data-task-act="edit">编辑任务</button>' +
+    '<button type="button" class="btn-act danger" data-task-act="delete">删除任务</button></div>' +
+    '<div class="direct-hint">管理员可以编辑标题、报酬和说明，也可在配图卡片里上传、更换或移除配图；删除后不可恢复。</div></div>';
+}
+function renderTaskDetail(task) {
+  const publisher = getUser(task.createdBy);
+  let html = '<div class="back-row"><button type="button" class="insp-back" data-action="back">← 返回任务</button><span class="task-pill">悬赏任务</span></div>';
+  html += '<div class="detail-head"><div class="eyebrow">BOUNTY · 任务详情</div><h2 class="detail-title">' + esc(task.title) + '</h2></div>';
+  html += '<div class="detail-card task-reward-card"><div class="detail-label">报酬 · REWARD</div><div class="task-reward-value">' + esc(task.reward) + '</div><div class="task-reward-sub">发布时写明的报酬；具体交付方式与发布人确认。</div></div>';
+  html += taskImageSectionHtml(task);
+  html += '<div class="detail-card"><div class="detail-label">任务说明 · BRIEF</div><div class="task-desc-text">' + esc(task.description) + '</div></div>';
+  html += '<div class="detail-card"><div class="detail-label">PUBLISHED BY · 发布人</div><div class="person-line"><span class="person-avatar">' + esc(firstChar(publisher.displayName)) + '</span><div class="person-info"><b>' + esc(publisher.displayName) + '</b><small>@' + esc(publisher.username) + (publisher.role === 'superadmin' ? ' · 超级管理员' : (publisher.role === 'admin' ? ' · 管理员' : '')) + '</small></div><div class="person-time">' + esc(fmtDateTime(task.createdAt)) + '<br>发布</div></div><div class="detail-coords">最近更新：' + esc(fmtDateTime(task.updatedAt || task.createdAt)) + '</div></div>';
+  html += taskActionHtml(task);
+  byId('sidebarBody').innerHTML = html;
+}
 function renderSidebar() {
+  if (mapView === 'tasks') {
+    if (selectedTaskId) {
+      const task = taskById(selectedTaskId);
+      if (task) { renderTaskDetail(task); return; }
+      selectedTaskId = null;
+    }
+    renderTasks(); return;
+  }
   if (selectedId) {
     const item = itemById(selectedId);
     if (item) { renderDetail(item); return; }
@@ -689,10 +830,13 @@ function applyServerState(st, opts) {
   opts = opts || {};
   if (moveDrag || areaDraft || zoneResizeDrag) return;
   server = st;
+  if (!Array.isArray(server.tasks)) server.tasks = [];
   usersById = new Map(st.users.map(function (u) { return [u.id, u]; }));
   if (selectedId && !st.items.some(function (i) { return i.id === selectedId; })) selectedId = null;
+  if (selectedTaskId && !server.tasks.some(function (t) { return t.id === selectedTaskId; })) selectedTaskId = null;
   if (opts.resetTab) activeTab = isAdmin() ? 'queue' : 'all';
   ensureTab();
+  updateMapViewUI();
   renderUserChrome();
   renderSidebar();
   syncToolButtons();
@@ -717,7 +861,8 @@ const TOOL_META = {
   building: { title: '规划建筑', hint: '在地图上点击，放置图钉、填写信息并选择图例类别' },
   road: { title: '规划道路', hint: '仅管理员：逐点点击画路线；双击或 Enter 完成' },
   zone: { title: '规划区域', hint: '仅管理员：逐点圈出区域；双击或 Enter 完成（至少 3 点）' },
-  measure: { title: '测距', hint: '点击地图选起点，再点一次选终点，显示两点直线距离（格）；Esc 取消' }
+  measure: { title: '测距', hint: '点击地图选起点，再点一次选终点，显示两点直线距离（格）；Esc 取消' },
+  task: { title: '发布任务', hint: '管理员：在地图上点击任务位置，填写标题、报酬、说明与配图' }
 };
 
 const undoStack = [], redoStack = [];
@@ -831,6 +976,8 @@ function updateOptionsBar() {
   if (currentTool === 'select' && isGuest()) hint = '访客阅览模式：点击图钉、道路或区域查看详情 · 拖动空白处平移，滚轮缩放';
   else if (currentTool === 'select' && isAdmin()) hint = selectedResizableZone() ? '区域已选中：拖动四角或边中点调整大小，拖动内部移动位置 · Ctrl+Z 可撤销' : '点击图钉、道路或区域查看详情 · 拖动可移动位置';
   if (currentTool === 'building' && !isAdmin()) hint = '在地图上按住鼠标从一角拖到另一角，圈出大概位置；松开后填写名称并选择想成为的建筑类别';
+  if (mapView === 'tasks' && currentTool === 'select') hint = isGuest() ? '访客阅览：点击任务标记查看悬赏详情 · 拖动空白处平移，滚轮缩放' : '点击任务标记或卡片查看悬赏详情 · 拖动空白处平移，滚轮缩放';
+  if (currentTool === 'task') hint = '在地图上点击要发布任务的位置；随后填写标题、报酬、说明与配图 · Esc 取消';
   if (areaDraft) hint = '正在圈选大概位置：松开鼠标确认范围 · Esc 取消';
   if (currentTool === 'measure') {
     if (measureDraft) {
@@ -867,11 +1014,15 @@ function updateCursor(p) {
   if (zoneResizeDrag) c = zoneResizeCursor(zoneResizeDrag.handle);
   else if (spaceDown || (panDrag && panDrag.kind === 'pan') || moveDrag) c = 'grabbing';
   else if (currentTool === 'pan') c = 'grab';
+  else if (currentTool === 'task' && isAdmin()) c = 'crosshair';
   else if (currentTool === 'building' || currentTool === 'measure' || (currentTool === 'road' && isAdmin()) || (currentTool === 'zone' && isAdmin())) c = 'crosshair';
   else if (currentTool === 'select') {
-    const zh = p ? zoneResizeHandleAt(p) : '';
-    if (zh) c = zoneResizeCursor(zh);
-    else c = (p && hitTestBuildingPhoto(p.x, p.y)) ? 'pointer' : ((p && hitTestAll(p.x, p.y)) ? (isAdmin() ? 'move' : 'pointer') : 'grab');
+    if (mapView === 'tasks') c = (p && hitTestTask(p.x, p.y)) ? 'pointer' : 'grab';
+    else {
+      const zh = p ? zoneResizeHandleAt(p) : '';
+      if (zh) c = zoneResizeCursor(zh);
+      else c = (p && hitTestBuildingPhoto(p.x, p.y)) ? 'pointer' : ((p && hitTestAll(p.x, p.y)) ? (isAdmin() ? 'move' : 'pointer') : 'grab');
+    }
   }
   cv.style.cursor = c;
 }
@@ -1409,7 +1560,111 @@ function drawZoneResizeHandles(ctx, item) {
   }
   ctx.restore();
 }
+function drawBriefcaseGlyph(ctx, cx, cy, size, color, lineWidth) {
+  const s = size / 24;
+  ctx.save();
+  ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-12, -12);
+  ctx.strokeStyle = color; ctx.lineWidth = lineWidth * 24 / size; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  roundRectPath(ctx, 3.4, 7.2, 17.2, 11.8, 2.6); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(8.6, 7.2); ctx.lineTo(8.6, 5.4); ctx.quadraticCurveTo(8.6, 4.2, 9.8, 4.2); ctx.lineTo(14.2, 4.2); ctx.quadraticCurveTo(15.4, 4.2, 15.4, 5.4); ctx.lineTo(15.4, 7.2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(3.8, 12.2); ctx.lineTo(20.2, 12.2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(9.8, 12.2); ctx.lineTo(9.8, 14.8); ctx.lineTo(14.2, 14.8); ctx.lineTo(14.2, 12.2); ctx.stroke();
+  ctx.restore();
+}
+function getTaskLayout(task) {
+  const ctx = measureCtx;
+  const title = String(task.title || '').trim() || '未命名任务';
+  const reward = String(task.reward || '').trim() || '面议';
+  ctx.font = '700 22px ' + FONT_SANS;
+  const titleLines = wrapCanvasText(ctx, title, 250, 2);
+  ctx.font = '600 21px ' + FONT_SANS;
+  const rewardText = fitText(ctx, reward, 208);
+  const cardW = 278;
+  const titleLH = 28, rewardH = 30;
+  const cardH = 11 + 18 + 7 + titleLines.length * titleLH + 9 + rewardH + 12;
+  const pinR = 23, pinY = task.y - 30;
+  let side = 1, x = task.x + 36;
+  if (x + cardW > MAP_W - 10) {
+    side = -1; x = task.x - 36 - cardW;
+    if (x < 10) { x = clamp(task.x - cardW / 2, 10, MAP_W - 10 - cardW); side = 0; }
+  }
+  let y = Math.round(pinY - cardH / 2);
+  y = clamp(y, 10, MAP_H - 10 - cardH);
+  return { x: Math.round(x), y: y, w: cardW, h: cardH, side: side, pinX: task.x, pinY: pinY, pinR: pinR, tipY: task.y, titleLines: titleLines, rewardText: rewardText, hasImage: !!(task.image && task.image.file), selected: selectedTaskId === task.id };
+}
+function drawTask(ctx, task) {
+  const L = getTaskLayout(task);
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,.52)'; ctx.shadowBlur = 22; ctx.shadowOffsetY = 7;
+  roundRectPath(ctx, L.x, L.y, L.w, L.h, 15); ctx.fillStyle = 'rgba(12,20,17,.96)'; ctx.fill();
+  ctx.restore();
+  ctx.save();
+  roundRectPath(ctx, L.x, L.y, L.w, L.h, 15); ctx.clip();
+  const g = ctx.createLinearGradient(0, L.y, 0, L.y + L.h);
+  g.addColorStop(0, 'rgba(47,41,24,.97)'); g.addColorStop(0.55, 'rgba(22,29,22,.97)'); g.addColorStop(1, 'rgba(13,21,18,.98)');
+  ctx.fillStyle = g; ctx.fillRect(L.x, L.y, L.w, L.h);
+  ctx.fillStyle = '#eab04d'; ctx.fillRect(L.x, L.y, 4, L.h);
+  ctx.restore();
+  roundRectPath(ctx, L.x, L.y, L.w, L.h, 15);
+  ctx.strokeStyle = L.selected ? 'rgba(255,222,152,.96)' : 'rgba(234,176,77,.58)';
+  ctx.lineWidth = L.selected ? 2.4 : 1.7; ctx.stroke();
+
+  const tx = L.x + 18; let ty = L.y + 11;
+  ctx.save();
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.fillStyle = '#eab04d'; ctx.beginPath(); ctx.arc(tx + 4, ty + 8, 3.1, 0, Math.PI * 2); ctx.fill();
+  ctx.font = '600 15px ' + FONT_SANS; ctx.fillStyle = '#e9bd79'; ctx.fillText('悬赏任务', tx + 13, ty - 1);
+  if (L.hasImage) {
+    ctx.textAlign = 'right'; ctx.font = '500 13px ' + FONT_SANS; ctx.fillStyle = 'rgba(240,225,194,.52)';
+    ctx.fillText('含配图', L.x + L.w - 16, ty); ctx.textAlign = 'left';
+  }
+  ty += 26;
+  ctx.font = '700 22px ' + FONT_SANS; ctx.fillStyle = '#f9f2e1';
+  for (let i = 0; i < L.titleLines.length; i++) { ctx.fillText(L.titleLines[i], tx, ty); ty += 28; }
+  ty += 8;
+  ctx.font = '500 15px ' + FONT_SANS; const labW = ctx.measureText('报酬').width;
+  ctx.font = '600 21px ' + FONT_SANS; const rw = ctx.measureText(L.rewardText).width;
+  const pillW = Math.min(L.w - 36, labW + 8 + rw + 22);
+  roundRectPath(ctx, tx, ty, pillW, 30, 8); ctx.fillStyle = 'rgba(234,176,77,.17)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(234,176,77,.32)'; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.textBaseline = 'middle';
+  ctx.font = '500 15px ' + FONT_SANS; ctx.fillStyle = 'rgba(243,216,171,.76)'; ctx.fillText('报酬', tx + 10, ty + 16);
+  ctx.font = '600 21px ' + FONT_SANS; ctx.fillStyle = '#ffd98f'; ctx.fillText(L.rewardText, tx + 10 + labW + 8, ty + 16);
+  ctx.restore();
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,.52)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 5;
+  ctx.beginPath(); ctx.arc(L.pinX, L.pinY, L.pinR, Math.PI * 0.75, Math.PI * 2.25, false); ctx.lineTo(L.pinX, L.tipY); ctx.closePath();
+  ctx.fillStyle = '#eab04d'; ctx.fill();
+  ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  ctx.strokeStyle = 'rgba(15,24,19,.94)'; ctx.lineWidth = 4.2; ctx.lineJoin = 'round'; ctx.stroke();
+  drawBriefcaseGlyph(ctx, L.pinX, L.pinY, L.pinR * 1.18, 'rgba(25,36,27,.95)', 1.95);
+  ctx.restore();
+  if (L.selected) {
+    ctx.save();
+    ctx.setLineDash([10, 7]); ctx.strokeStyle = 'rgba(255,228,168,.92)'; ctx.lineWidth = 2.6;
+    roundRectPath(ctx, L.x - 6, L.y - 6, L.w + 12, L.h + 12, 19); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(L.pinX, L.pinY, L.pinR + 7, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(255,235,190,.78)'; ctx.lineWidth = 2.4; ctx.stroke();
+    ctx.restore();
+  }
+}
+function hitTestTask(px, py) {
+  const tasks = server.tasks || [];
+  for (let i = tasks.length - 1; i >= 0; i--) {
+    const t = tasks[i]; const L = getTaskLayout(t);
+    if (px >= L.x - 4 && px <= L.x + L.w + 4 && py >= L.y - 4 && py <= L.y + L.h + 4) return t;
+    if (Math.hypot(px - L.pinX, py - L.pinY) <= L.pinR + 9) return t;
+    if (px >= L.pinX - 8 && px <= L.pinX + 8 && py >= L.pinY && py <= L.tipY + 6) return t;
+  }
+  return null;
+}
 function drawOverlay(ctx) {
+  if (mapView === 'tasks') {
+    const tasks = server.tasks || [];
+    for (let i = 0; i < tasks.length; i++) drawTask(ctx, tasks[i]);
+    if (measureDraft || measureResult) drawMeasureOverlay(ctx);
+    return;
+  }
   for (let i = 0; i < server.items.length; i++) {
     const it = server.items[i];
     if (it.type === 'zone') drawZone(ctx, it);
@@ -1745,24 +2000,27 @@ function selectItem(id, opts) {
   const it = itemById(id); if (!it) return;
   if (roadDraft) roadDraft = null;
   if (currentTool !== 'select') { currentTool = 'select'; syncToolButtons(); updateOptionsBar(); }
+  selectedTaskId = null;
   selectedId = it.id;
   if (opts && opts.reveal) revealItem(it);
   renderSidebar(); scrollSidebarTop();
   scheduleOverlay(); updateCursor(currentHoverMap);
 }
 function backToList() {
-  selectedId = null; renderSidebar(); scrollSidebarTop();
+  selectedId = null; selectedTaskId = null; renderSidebar(); scrollSidebarTop();
   scheduleOverlay(); updateCursor(currentHoverMap);
 }
 function setTool(tool) {
   if (!TOOL_META[tool]) return;
   if (isGuest() && tool !== 'select' && tool !== 'pan') return;
-  if ((tool === 'road' || tool === 'zone') && !isAdmin()) return;
+  if ((tool === 'road' || tool === 'zone' || tool === 'task') && !isAdmin()) return;
+  if (tool === 'task' && mapView !== 'tasks') { mapView = 'tasks'; updateMapViewUI(); }
+  if (mapView === 'tasks' && (tool === 'building' || tool === 'road' || tool === 'zone')) { mapView = 'items'; updateMapViewUI(); }
   if (tool === currentTool && !roadDraft) return;
   if (roadDraft) roadDraft = null;
   if (areaDraft) { try { byId('gl').releasePointerCapture(areaDraft.pointerId); } catch (err) {} areaDraft = null; }
   measureDraft = null; measureResult = null;
-  currentTool = tool; selectedId = null;
+  currentTool = tool; selectedId = null; selectedTaskId = null;
   syncToolButtons(); updateOptionsBar(); renderSidebar(); scrollSidebarTop();
   scheduleOverlay(); updateCursor(currentHoverMap);
 }
@@ -1822,7 +2080,7 @@ function settleNote(ok) {
 }
 
 /* ————————————————————— 新增 / 编辑弹窗 ————————————————————— */
-let itemSubmitting = false, actionBusy = false, pwSubmitting = false;
+let itemSubmitting = false, actionBusy = false, pwSubmitting = false, taskSubmitting = false;
 function renderCategoryChoices(selectedId) {
   const legend = server.legend || [];
   let chosen = selectedId;
@@ -2057,6 +2315,114 @@ async function submitItemForm(e) {
 
 
 
+function clearTaskDialogImage() {
+  taskDialogImageFile = null;
+  if (taskDialogImageObjectUrl) { try { URL.revokeObjectURL(taskDialogImageObjectUrl); } catch (e) {} taskDialogImageObjectUrl = ''; }
+  const input = byId('taskImageInput'); if (input) input.value = '';
+  const pick = byId('taskImagePick'); if (pick) pick.hidden = true;
+  const prev = byId('taskImagePreview'); if (prev) prev.removeAttribute('src');
+  const nm = byId('taskImageName'); if (nm) nm.textContent = '';
+  const meta = byId('taskImageMeta'); if (meta) meta.textContent = '';
+  const drop = byId('taskImageDrop'); if (drop) drop.classList.remove('is-dragover');
+}
+function setTaskDialogImageVisible(show) {
+  const f = byId('taskImageField'); if (f) f.hidden = !show;
+  clearTaskDialogImage();
+}
+function acceptTaskDialogImageFile(file) {
+  const errEl = byId('taskDialogError');
+  if (!file) { clearTaskDialogImage(); return; }
+  const bad = validateTaskImageFile(file);
+  if (bad) { clearTaskDialogImage(); if (errEl) { errEl.textContent = bad; errEl.hidden = false; } return; }
+  if (errEl) errEl.hidden = true;
+  taskDialogImageFile = file;
+  if (taskDialogImageObjectUrl) { try { URL.revokeObjectURL(taskDialogImageObjectUrl); } catch (e) {} }
+  taskDialogImageObjectUrl = URL.createObjectURL(file);
+  byId('taskImagePreview').src = taskDialogImageObjectUrl;
+  byId('taskImageName').textContent = file.name || '任务配图';
+  byId('taskImageMeta').textContent = fileSizeLabel(file.size) + ' · 已就绪（可拖拽或选择替换） · 发布时上传';
+  byId('taskImagePick').hidden = false;
+}
+function onTaskDialogImageChange() {
+  const input = byId('taskImageInput');
+  const file = input && input.files && input.files[0];
+  acceptTaskDialogImageFile(file || null);
+}
+function openTaskDialog(ctx) {
+  const editing = ctx.mode === 'edit';
+  let task = null;
+  if (editing) { task = taskById(ctx.taskId); if (!task) return; }
+  byId('taskDialogEyebrow').textContent = editing ? 'EDIT BOUNTY' : 'NEW BOUNTY';
+  byId('taskDialogTitle').textContent = editing ? '编辑任务' : '发布任务';
+  byId('taskDialogSub').textContent = editing
+    ? '修改悬赏标题、报酬和任务说明；地图位置保持不变。配图可在任务详情里上传、更换或移除。'
+    : '任务位置已经选好。写清要做什么、给什么报酬，还可以附一张配图——玩家会在地图和「查看任务」里看到它。';
+  byId('taskTitle').value = editing ? (task.title || '') : '';
+  byId('taskReward').value = editing ? (task.reward || '') : '';
+  byId('taskDescription').value = editing ? (task.description || '') : '';
+  setTaskDialogImageVisible(!editing);
+  byId('taskDialogError').hidden = true;
+  byId('taskDialogSubmit').textContent = editing ? '保存修改' : '发布任务';
+  taskDialogCtx = ctx;
+  byId('taskDialog').showModal();
+  setTimeout(function () { const el = byId('taskTitle'); if (el) { el.focus(); if (editing) el.select(); } }, 30);
+}
+function closeTaskDialog() { const d = byId('taskDialog'); if (d && d.open) d.close(); }
+async function submitTaskForm(e) {
+  if (e) e.preventDefault();
+  const ctx = taskDialogCtx; if (!ctx || taskSubmitting) return;
+  const title = byId('taskTitle').value.trim();
+  const reward = byId('taskReward').value.trim();
+  const description = byId('taskDescription').value.trim();
+  const errEl = byId('taskDialogError');
+  if (!title) { errEl.textContent = '请填写任务标题。'; errEl.hidden = false; byId('taskTitle').focus(); return; }
+  if (title.length > 40) { errEl.textContent = '任务标题最多 40 个字。'; errEl.hidden = false; byId('taskTitle').focus(); return; }
+  if (!reward) { errEl.textContent = '请填写任务报酬，例如「64 钻石」。'; errEl.hidden = false; byId('taskReward').focus(); return; }
+  if (reward.length > 60) { errEl.textContent = '任务报酬最多 60 个字。'; errEl.hidden = false; byId('taskReward').focus(); return; }
+  if (!description) { errEl.textContent = '请填写任务说明，说清要做什么。'; errEl.hidden = false; byId('taskDescription').focus(); return; }
+  if (description.length > 500) { errEl.textContent = '任务说明最多 500 个字。'; errEl.hidden = false; byId('taskDescription').focus(); return; }
+  const picked = ctx.mode === 'create' ? taskDialogImageFile : null;
+  if (picked) { const bad = validateTaskImageFile(picked); if (bad) { errEl.textContent = bad; errEl.hidden = false; return; } }
+  errEl.hidden = true;
+  taskSubmitting = true;
+  const btn = byId('taskDialogSubmit'); const oldText = btn.textContent;
+  btn.disabled = true; btn.textContent = ctx.mode === 'edit' ? '保存中…' : '发布中…';
+  try {
+    if (ctx.mode === 'create') {
+      const body = { title: title, reward: reward, description: description, x: ctx.x, y: ctx.y };
+      let st = await api('/tasks', { method: 'POST', body: body });
+      const addedId = st.taskId;
+      let imageUploadError = null;
+      if (picked && addedId) {
+        try { st = await apiUploadTaskImage(addedId, picked); }
+        catch (err) { imageUploadError = err; }
+      }
+      if (addedId) { mapView = 'tasks'; selectedId = null; selectedTaskId = addedId; updateMapViewUI(); }
+      applyServerState(st);
+      currentTool = 'select'; syncToolButtons(); updateOptionsBar();
+      closeTaskDialog();
+      renderSidebar(); scrollSidebarTop(); scheduleOverlay(); updateCursor(currentHoverMap);
+      if (imageUploadError) {
+        if (imageUploadError.status === 401) expireSession('登录已过期，请重新登录。');
+        else showToast('任务已发布，但配图上传失败：' + imageUploadError.message + '；可在任务详情里补传', true);
+      } else showToast('已发布任务「' + title + '」' + (picked ? '，已配图' : ''));
+    } else {
+      const st = await api('/tasks/' + encodeURIComponent(ctx.taskId), { method: 'PATCH', body: { title: title, reward: reward, description: description } });
+      selectedTaskId = ctx.taskId;
+      applyServerState(st);
+      selectedTaskId = ctx.taskId; updateMapViewUI();
+      closeTaskDialog();
+      renderSidebar(); scrollSidebarTop(); scheduleOverlay();
+      showToast('已保存任务修改');
+    }
+  } catch (err) {
+    if (err.status === 401) expireSession('登录已过期，请重新登录。');
+    else { errEl.textContent = err.message || '保存失败，请稍后再试'; errEl.hidden = false; }
+  } finally {
+    taskSubmitting = false; btn.disabled = false; btn.textContent = ctx.mode === 'edit' ? '保存修改' : '发布任务';
+  }
+}
+
 /* ————————————————————— 修改密码 ————————————————————— */
 function openPasswordDialog() {
   byId('pwCurrent').value = ''; byId('pwNew').value = ''; byId('pwConfirm').value = '';
@@ -2286,6 +2652,60 @@ async function removeDetailImage(item) {
   } catch (err) { handleApiError(err); }
   finally { actionBusy = false; }
 }
+function pickTaskDetailImage(task) {
+  if (!isAdmin() || !task) return;
+  taskImageTargetId = task.id;
+  const input = byId('taskDetailImageInput'); if (!input) return;
+  input.value = ''; input.click();
+}
+async function uploadTaskDetailImage(file) {
+  const id = taskImageTargetId; taskImageTargetId = '';
+  if (!id || !file) return;
+  const task = taskById(id); if (!task) return;
+  const bad = validateTaskImageFile(file);
+  if (bad) { showToast(bad, true); return; }
+  actionBusy = true; showToast('正在上传任务配图…');
+  try {
+    const st = await apiUploadTaskImage(id, file);
+    selectedTaskId = id;
+    applyServerState(st);
+    selectedTaskId = id; renderSidebar(); scheduleOverlay();
+    showToast('已上传任务配图：' + task.title);
+  } catch (err) { handleApiError(err); }
+  finally { actionBusy = false; }
+}
+async function removeTaskImage(task) {
+  if (!task || !task.image || !isAdmin()) return;
+  if (!window.confirm('确定移除「' + task.title + '」的任务配图吗？')) return;
+  actionBusy = true;
+  try {
+    const st = await api('/tasks/' + encodeURIComponent(task.id) + '/image', { method: 'DELETE' });
+    selectedTaskId = task.id;
+    applyServerState(st);
+    selectedTaskId = task.id; renderSidebar(); scheduleOverlay();
+    showToast('已移除任务配图');
+  } catch (err) { handleApiError(err); }
+  finally { actionBusy = false; }
+}
+async function onTaskAction(act, btn) {
+  const task = selectedTaskId ? taskById(selectedTaskId) : null;
+  if (!task || !isAdmin()) return;
+  if (act === 'edit') { openTaskDialog({ mode: 'edit', taskId: task.id }); return; }
+  if (actionBusy) return;
+  if (act === 'image-upload') { pickTaskDetailImage(task); return; }
+  if (act === 'image-remove') { await removeTaskImage(task); return; }
+  if (act === 'delete') {
+    if (!window.confirm('删除「' + task.title + '」这个任务？删除后不可恢复。')) return;
+    actionBusy = true;
+    try {
+      const st = await api('/tasks/' + encodeURIComponent(task.id), { method: 'DELETE' });
+      applyServerState(st);
+      selectedTaskId = null; renderSidebar(); scrollSidebarTop(); scheduleOverlay(); updateCursor(currentHoverMap);
+      showToast('已删除任务「' + task.title + '」');
+    } catch (err) { handleApiError(err); }
+    finally { actionBusy = false; }
+  }
+}
 async function onDetailAction(act, btn) {
   const item = chosenItem(); if (!item) return;
   if (act === 'edit') { openItemDialog({ mode: 'edit', itemId: item.id }); return; }
@@ -2356,7 +2776,15 @@ async function onDetailAction(act, btn) {
 /* ————————————————————— 弹窗 / 侧栏 / 指针事件 ————————————————————— */
 function onSidebarClick(e) {
   const tabEl = e.target.closest ? e.target.closest('[data-tab]') : null;
-  if (tabEl) { activeTab = tabEl.dataset.tab; selectedId = null; ensureTab(); if (activeTab === 'questionnaires') loadQuestionnaireReview(true); renderSidebar(); scrollSidebarTop(); scheduleOverlay(); updateCursor(currentHoverMap); return; }
+  if (tabEl) { activeTab = tabEl.dataset.tab; selectedId = null; selectedTaskId = null; ensureTab(); if (activeTab === 'questionnaires') loadQuestionnaireReview(true); renderSidebar(); scrollSidebarTop(); scheduleOverlay(); updateCursor(currentHoverMap); return; }
+  const taskNewEl = e.target.closest ? e.target.closest('[data-task-new]') : null;
+  if (taskNewEl) { if (isAdmin()) setTool('task'); return; }
+  const taskCardEl = e.target.closest ? e.target.closest('[data-task-id]') : null;
+  if (taskCardEl) { selectTask(taskCardEl.dataset.taskId, { reveal: true }); return; }
+  const taskActEl = e.target.closest ? e.target.closest('[data-task-act]') : null;
+  if (taskActEl) { onTaskAction(taskActEl.dataset.taskAct, taskActEl); return; }
+  const taskViewEl = e.target.closest ? e.target.closest('[data-action="task-view-image"]') : null;
+  if (taskViewEl) { const task = selectedTaskId ? taskById(selectedTaskId) : null; if (task && task.image) openImageViewer(task, 'task'); return; }
   const accountBtn = e.target.closest ? e.target.closest('[data-account-action]') : null;
   if (accountBtn) {
     if (accountBtn.dataset.accountAction === 'new') openCreateAccountDialog();
@@ -2497,6 +2925,12 @@ function onPointerDown(e) {
   currentHoverMap = p; updateCoords(p);
   if (currentTool === 'select') {
     if (e.cancelable) e.preventDefault();
+    if (mapView === 'tasks') {
+      const taskHit = hitTestTask(p.x, p.y);
+      if (taskHit) { selectTask(taskHit.id); return; }
+      if (selectedTaskId) { selectedTaskId = null; renderSidebar(); scrollSidebarTop(); scheduleOverlay(); }
+      beginPan(e); return;
+    }
     const zHandle = zoneResizeHandleAt(p);
     if (zHandle) { beginZoneResize(e, zHandle, p); return; }
     const photoHit = hitTestBuildingPhoto(p.x, p.y);
@@ -2509,6 +2943,12 @@ function onPointerDown(e) {
     }
     if (selectedId) { selectedId = null; renderSidebar(); scrollSidebarTop(); scheduleOverlay(); }
     beginPan(e); return;
+  }
+  if (currentTool === 'task') {
+    if (!isAdmin() || !isInsideMap(p)) return;
+    if (e.cancelable) e.preventDefault();
+    openTaskDialog({ mode: 'create', x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 });
+    return;
   }
   if (currentTool === 'building') {
     if (!isInsideMap(p)) return;
@@ -2674,7 +3114,7 @@ function onKeyDown(e) {
       updateOptionsBar(); scheduleOverlay(); updateCursor(currentHoverMap); showToast('已取消圈选'); return;
     }
     if (roadDraft) { cancelRoadDraft(); return; }
-    if (selectedId) { backToList(); return; }
+    if (selectedId || selectedTaskId) { backToList(); return; }
     if (currentTool !== 'select') { setTool('select'); return; }
     return;
   }
@@ -2690,9 +3130,9 @@ function onKeyDown(e) {
   if (key === 'f') { fitAll(); return; }
   if (key === '0') { fitFocus(); return; }
   if (key === 'g') { toggleGrid(); return; }
-  const tools = { v: 'select', h: 'pan', b: 'building', r: 'road', z: 'zone', m: 'measure' };
+  const tools = { v: 'select', h: 'pan', b: 'building', r: 'road', z: 'zone', m: 'measure', t: 'task' };
   if (tools[key] && !e.ctrlKey && !e.metaKey) {
-    if ((tools[key] === 'road' || tools[key] === 'zone') && !isAdmin()) return;
+    if ((tools[key] === 'road' || tools[key] === 'zone' || tools[key] === 'task') && !isAdmin()) return;
     setTool(tools[key]);
   }
 }
@@ -2703,7 +3143,8 @@ function showAuth(message) {
   stopPolling();
   clearUndoHistory();
   byId('authView').hidden = false; byId('appView').hidden = true;
-  document.body.classList.remove('is-admin', 'is-guest');
+  document.body.classList.remove('is-admin', 'is-guest', 'is-task-view');
+  mapView = 'items'; selectedTaskId = null;
   const err = byId('loginError');
   if (message) { err.textContent = message; err.hidden = false; } else err.hidden = true;
 }
@@ -2739,17 +3180,17 @@ async function refreshState(manual) {
 function expireSession(message) {
   stopPolling();
   document.querySelectorAll('dialog[open]').forEach(function (d) { try { d.close(); } catch (err) {} });
-  server = { rev: -1, me: null, users: [], items: [] }; usersById = new Map();
-  selectedId = null; roadDraft = null; areaDraft = null; measureDraft = null; measureResult = null; currentTool = 'pan'; panDrag = null; moveDrag = null; zoneResizeDrag = null; spaceDown = false;
+  server = { rev: -1, me: null, users: [], items: [], tasks: [] }; usersById = new Map();
+  selectedId = null; selectedTaskId = null; mapView = 'items'; roadDraft = null; areaDraft = null; measureDraft = null; measureResult = null; currentTool = 'pan'; panDrag = null; moveDrag = null; zoneResizeDrag = null; spaceDown = false;
   try { sessionStorage.removeItem('mc_guest'); } catch (err) {}
-  document.body.classList.remove('is-admin', 'is-guest');
+  document.body.classList.remove('is-admin', 'is-guest', 'is-task-view');
   scheduleOverlay(); updateCursor(null);
   showAuth(message || '登录已过期，请重新登录。');
 }
 async function enterApp(st, resetTab) {
   byId('authView').hidden = true; byId('appView').hidden = false;
   if (resetTab) {
-    selectedId = null; roadDraft = null; areaDraft = null; zoneResizeDrag = null; measureDraft = null; measureResult = null; currentTool = 'pan';
+    selectedId = null; selectedTaskId = null; mapView = 'items'; roadDraft = null; areaDraft = null; zoneResizeDrag = null; measureDraft = null; measureResult = null; currentTool = 'pan';
     activeTab = roleIsAdmin(st.me.role) ? 'queue' : 'all';
     if (roleIsAdmin(st.me.role)) { try { if ((new URLSearchParams(location.search).get('tab') || '') === 'questionnaires') activeTab = 'questionnaires'; } catch (e) {} }
     clearUndoHistory();
@@ -2796,9 +3237,9 @@ async function doLogout() {
   if (!guest) { try { await api('/logout', { method: 'POST' }); } catch (err) {} }
   try { sessionStorage.removeItem('mc_guest'); } catch (err) {}
   stopPolling();
-  server = { rev: -1, me: null, users: [], items: [] }; usersById = new Map();
-  selectedId = null; roadDraft = null; areaDraft = null; measureDraft = null; measureResult = null; currentTool = 'pan'; panDrag = null; moveDrag = null; zoneResizeDrag = null; spaceDown = false;
-  document.body.classList.remove('is-admin', 'is-guest');
+  server = { rev: -1, me: null, users: [], items: [], tasks: [] }; usersById = new Map();
+  selectedId = null; selectedTaskId = null; mapView = 'items'; roadDraft = null; areaDraft = null; measureDraft = null; measureResult = null; currentTool = 'pan'; panDrag = null; moveDrag = null; zoneResizeDrag = null; spaceDown = false;
+  document.body.classList.remove('is-admin', 'is-guest', 'is-task-view');
   document.querySelectorAll('dialog[open]').forEach(function (d) { try { d.close(); } catch (err) {} });
   byId('loginForm').reset(); byId('loginPassword').value = '';
   scheduleOverlay(); updateCursor(null);
@@ -2833,6 +3274,33 @@ function bindDialogs() {
     const files = e.dataTransfer && e.dataTransfer.files;
     if (files && files[0]) acceptItemDialogImageFile(files[0]);
   });
+  byId('taskForm').addEventListener('submit', submitTaskForm);
+  byId('taskDialogX').addEventListener('click', closeTaskDialog);
+  byId('taskDialogCancel').addEventListener('click', closeTaskDialog);
+  byId('taskDialog').addEventListener('close', function () { taskDialogCtx = null; clearTaskDialogImage(); });
+  byId('taskImageInput').addEventListener('change', onTaskDialogImageChange);
+  byId('taskImageClear').addEventListener('click', clearTaskDialogImage);
+  const taskImgDrop = byId('taskImageDrop');
+  ['dragenter', 'dragover'].forEach(function (type) {
+    taskImgDrop.addEventListener(type, function (e) {
+      if (!isFileDragEvent(e)) return;
+      e.preventDefault(); e.stopPropagation();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      taskImgDrop.classList.add('is-dragover');
+    });
+  });
+  taskImgDrop.addEventListener('dragleave', function (e) {
+    if (e.relatedTarget && taskImgDrop.contains(e.relatedTarget)) return;
+    taskImgDrop.classList.remove('is-dragover');
+  });
+  taskImgDrop.addEventListener('drop', function (e) {
+    if (!isFileDragEvent(e)) return;
+    e.preventDefault(); e.stopPropagation();
+    taskImgDrop.classList.remove('is-dragover');
+    const files = e.dataTransfer && e.dataTransfer.files;
+    if (files && files[0]) acceptTaskDialogImageFile(files[0]);
+  });
+  byId('taskDetailImageInput').addEventListener('change', function () { const tf = this.files && this.files[0]; this.value = ''; if (tf) uploadTaskDetailImage(tf); });
   byId('detailImageInput').addEventListener('change', function () { const f = this.files && this.files[0]; this.value = ''; if (f) uploadDetailImage(f); });
   const viewer = byId('imageViewerDialog');
   byId('imageViewerX').addEventListener('click', function () { viewer.close(); });
@@ -2872,6 +3340,7 @@ function bindDialogs() {
       if (e.target !== d) return;
       if (d.id === 'noteDialog') settleNote(false);
       else if (d.id === 'itemDialog') { if (!itemSubmitting) closeItemDialog(); }
+      else if (d.id === 'taskDialog') { if (!taskSubmitting) closeTaskDialog(); }
       else d.close();
     });
   });
@@ -2883,6 +3352,11 @@ function bindAuthEvents() {
 function bindAppEvents() {
   const toolBtns = document.querySelectorAll('.tool-btn');
   for (let i = 0; i < toolBtns.length; i++) toolBtns[i].addEventListener('click', function () { setTool(this.dataset.tool); this.blur(); });
+  const viewSwitch = byId('mapViewSwitch');
+  if (viewSwitch) viewSwitch.addEventListener('click', function (e) {
+    const b = e.target.closest ? e.target.closest('[data-map-view]') : null;
+    if (b) setMapView(b.dataset.mapView);
+  });
   byId('btnRefresh').addEventListener('click', function () { refreshState(true); this.blur(); });
   byId('btnLogout').addEventListener('click', function () { this.blur(); doLogout(); });
   byId('btnPassword').addEventListener('click', function () { this.blur(); openPasswordDialog(); });
