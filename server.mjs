@@ -104,6 +104,7 @@ function loadData() {
   if (!d.sessions || typeof d.sessions !== 'object') d.sessions = {};
   if (!Number.isFinite(d.rev)) d.rev = 0;
   if (!Array.isArray(d.tasks)) d.tasks = [];
+  for (const t of d.tasks) { if (t && t.claimedBy === undefined) t.claimedBy = null; if (t && t.claimedAt === undefined) t.claimedAt = null; }
   return d;
 }
 function saveData() {
@@ -688,7 +689,7 @@ async function handleCreateTask(req, res) {
   const x = Number(b.x), y = Number(b.y);
   if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > MAP_W || y < 0 || y > MAP_H) throw new HttpError(400, '请在地图上选择任务位置');
   const now = nowIso();
-  const task = { id: newId('t_'), title: title, description: description, reward: reward, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, createdBy: admin.id, createdAt: now, updatedAt: now, image: null };
+  const task = { id: newId('t_'), title: title, description: description, reward: reward, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, createdBy: admin.id, createdAt: now, updatedAt: now, image: null, claimedBy: null, claimedAt: null };
   data.tasks.push(task);
   bumpSave();
   const out = stateFor(admin); out.taskId = task.id;
@@ -704,6 +705,33 @@ async function handlePatchTask(req, res, id) {
   task.updatedAt = nowIso();
   bumpSave();
   const out = stateFor(admin); out.taskId = task.id;
+  sendJson(res, 200, out);
+}
+async function handleClaimTask(req, res, id) {
+  const user = requireUser(req);
+  if (user.role !== 'user') throw new HttpError(403, '只有普通用户可以接取任务；管理员可以取消他人的接取');
+  const task = findTask(id);
+  if (task.claimedBy) {
+    if (task.claimedBy === user.id) throw new HttpError(409, '你已经接取了这个任务');
+    const who = data.users.find(function (u) { return u.id === task.claimedBy; });
+    throw new HttpError(409, '这个任务已经被 ' + (who ? who.displayName : '其他玩家') + ' 接取了');
+  }
+  const now = nowIso();
+  task.claimedBy = user.id; task.claimedAt = now; task.updatedAt = now;
+  bumpSave();
+  const out = stateFor(user); out.taskId = task.id;
+  sendJson(res, 200, out);
+}
+async function handleReleaseTaskClaim(req, res, id) {
+  const user = requireUser(req);
+  const task = findTask(id);
+  if (!task.claimedBy) { const out = stateFor(user); out.taskId = task.id; return sendJson(res, 200, out); }
+  const isAdminActor = isAdminRole(user);
+  const isClaimant = task.claimedBy === user.id && user.role === 'user';
+  if (!isAdminActor && !isClaimant) throw new HttpError(403, '只有接取人或管理员可以取消接取');
+  task.claimedBy = null; task.claimedAt = null; task.updatedAt = nowIso();
+  bumpSave();
+  const out = stateFor(user); out.taskId = task.id;
   sendJson(res, 200, out);
 }
 async function handleDeleteTask(req, res, id) {
@@ -1098,6 +1126,12 @@ async function handleApi(req, res, url) {
     if (method === 'GET' || method === 'HEAD') return serveTaskImage(req, res, tid);
     if (method === 'POST') return await handleTaskImageUpload(req, res, tid);
     if (method === 'DELETE') return await handleTaskImageDelete(req, res, tid);
+  }
+  const tclaim = p.match(/^\/api\/tasks\/([^/]+)\/claim$/);
+  if (tclaim) {
+    const cid = decodeURIComponent(tclaim[1]);
+    if (method === 'POST') return await handleClaimTask(req, res, cid);
+    if (method === 'DELETE') return await handleReleaseTaskClaim(req, res, cid);
   }
   const tmatch = p.match(/^\/api\/tasks\/([^/]+)$/);
   if (tmatch) {

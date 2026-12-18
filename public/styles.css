@@ -1015,3 +1015,15 @@ body.is-task-view #btnBaseMap { display: none !important; }
 .item-image-pick .mini-btn { color: #365143; border-color: rgba(30, 49, 38, .22); background: rgba(255, 253, 247, .82); }
 .item-image-pick .mini-btn:hover { background: #fffdf7; border-color: rgba(30, 49, 38, .36); }
 
+
+/* ===== 悬赏任务接取（v1.8.1） ===== */
+.task-card-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.task-claimed-pill { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 5px; background: #dfeee2; border: 1px solid rgba(53, 104, 73, .18); color: #2f6a47; font-size: 9.5px; font-weight: 700; letter-spacing: .02em; white-space: nowrap; }
+.task-card-foot > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.task-claim-card { border-color: rgba(56, 112, 80, .18); background: rgba(238, 244, 235, .58); }
+.task-claim-card.is-claimed { border-color: rgba(56, 112, 80, .24); background: rgba(233, 243, 234, .76); }
+.task-claim-card .person-line { margin-top: 2px; }
+.task-claim-hint { margin-top: 9px; color: #52695a; font-size: 12px; line-height: 1.75; }
+.task-claim-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
+.task-claim-actions .btn-act { flex: 1 1 auto; justify-content: center; min-height: 36px; }
+

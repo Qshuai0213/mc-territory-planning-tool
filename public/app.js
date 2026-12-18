@@ -128,6 +128,8 @@ function isPublicStatus(s) { return s === 'in_progress' || s === 'acceptance_pen
 function getUser(id) { return usersById.get(id) || { id: id, username: 'unknown', displayName: '未知用户', role: 'user' }; }
 function itemById(id) { return server.items.find(function (i) { return i.id === id; }) || null; }
 function taskById(id) { return (server.tasks || []).find(function (t) { return t.id === id; }) || null; }
+function taskClaimant(task) { return task && task.claimedBy ? getUser(task.claimedBy) : null; }
+function taskIsMine(task) { return !!(task && task.claimedBy && server.me && server.me.id === task.claimedBy); }
 function chosenItem() { return selectedId ? itemById(selectedId) : null; }
 function toBlock(px, py) {
   return { x: CAL.centerX + (px - MAP_W / 2) / CAL.pxPerBlock, z: CAL.centerZ + (py - MAP_H / 2) / CAL.pxPerBlock };
@@ -713,14 +715,17 @@ function selectTask(id, opts) {
 }
 function taskCardHtml(task) {
   const publisher = getUser(task.createdBy);
+  const claimant = taskClaimant(task);
+  const claimFoot = claimant ? (' · ' + (taskIsMine(task) ? '我已接取' : esc(claimant.displayName) + ' 已接取')) : '';
+  const claimPill = claimant ? '<span class="task-claimed-pill">已接取</span>' : '';
   const img = task.image ? '<img class="task-card-thumb" src="' + esc(taskImageUrl(task)) + '" alt="' + esc((task.title || '任务') + ' 的配图') + '" loading="lazy">' : '';
   const desc = String(task.description || '').replace(/\s+/g, ' ').trim();
   return '<button type="button" class="task-card" data-task-id="' + esc(task.id) + '">' +
-    '<div class="task-card-top"><span class="task-kind">悬赏任务</span><span class="task-card-time">' + esc(fmtShort(task.updatedAt || task.createdAt)) + '</span></div>' +
+    '<div class="task-card-top"><div class="task-card-tags"><span class="task-kind">悬赏任务</span>' + claimPill + '</div><span class="task-card-time">' + esc(fmtShort(task.updatedAt || task.createdAt)) + '</span></div>' +
     '<div class="task-card-body"><div class="task-card-copy"><div class="task-card-title">' + esc(task.title) + '</div>' +
     '<div class="task-reward-line"><span>报酬</span><b>' + esc(task.reward) + '</b></div></div>' + img + '</div>' +
     '<div class="task-card-desc">' + esc(desc) + '</div>' +
-    '<div class="task-card-foot"><span>' + esc(publisher.displayName) + ' 发布</span><span class="task-card-go">查看详情 ›</span></div></button>';
+    '<div class="task-card-foot"><span>' + esc(publisher.displayName) + ' 发布' + claimFoot + '</span><span class="task-card-go">查看详情 ›</span></div></button>';
 }
 function renderTasks() {
   const tasks = (server.tasks || []).slice().sort(function (a, b) {
@@ -755,6 +760,30 @@ function taskImageSectionHtml(task) {
   }
   return h + '</div>';
 }
+function taskClaimSectionHtml(task) {
+  const claimant = taskClaimant(task);
+  const me = server.me || {};
+  const isUser = me.role === 'user';
+  const isAdminNow = isAdmin();
+  let h = '<div class="detail-card task-claim-card' + (claimant ? ' is-claimed' : '') + '"><div class="detail-label">CLAIM · 接取状态</div>';
+  if (claimant) {
+    h += '<div class="person-line"><span class="person-avatar">' + esc(firstChar(claimant.displayName)) + '</span><div class="person-info"><b>' + esc(claimant.displayName) + '</b><small>@' + esc(claimant.username) + '</small></div><div class="person-time">' + esc(fmtDateTime(task.claimedAt || task.updatedAt || '')) + '<br>接取</div></div>';
+    if (isUser && task.claimedBy === me.id) {
+      h += '<div class="task-claim-hint">你已接取这个任务。按说明完成，并和发布人确认交付与报酬。</div><div class="task-claim-actions"><button type="button" class="btn-act danger" data-task-claim="release">取消接取</button></div>';
+    } else if (isAdminNow) {
+      h += '<div class="task-claim-hint">该任务已被普通用户接取；如需重新开放，可以取消对方的接取。</div><div class="task-claim-actions"><button type="button" class="btn-act" data-task-claim="release">取消接取 · 重新开放</button></div>';
+    } else {
+      h += '<div class="task-claim-hint">' + (me.role === 'guest' ? '这个任务已经被接取。登录普通用户账号后可以接取其他任务。' : '这个任务已经被其他玩家接取。') + '</div>';
+    }
+  } else if (isUser) {
+    h += '<div class="task-claim-hint">还没人接取。觉得能做，就点下面接取；完成后按说明和发布人确认交付与报酬。</div><div class="task-claim-actions"><button type="button" class="btn-act primary wide" data-task-claim="claim">接取任务</button></div>';
+  } else if (isAdminNow) {
+    h += '<div class="task-claim-hint">还没有普通用户接取。发布后可等待玩家接取；管理员账号不参与接取。</div>';
+  } else {
+    h += '<div class="task-claim-hint">还没有人接取。登录普通用户账号后可以接取这个任务。</div>';
+  }
+  return h + '</div>';
+}
 function taskActionHtml(task) {
   if (!isAdmin()) return '<p class="readonly-note">任务由管理员发布。想接这个任务的话，先按上面的说明准备；具体交付方式和报酬可以和发布人确认。</p>';
   return '<div class="admin-box"><div class="action-title">管理任务</div><div class="action-row">' +
@@ -767,6 +796,7 @@ function renderTaskDetail(task) {
   let html = '<div class="back-row"><button type="button" class="insp-back" data-action="back">← 返回任务</button><span class="task-pill">悬赏任务</span></div>';
   html += '<div class="detail-head"><div class="eyebrow">BOUNTY · 任务详情</div><h2 class="detail-title">' + esc(task.title) + '</h2></div>';
   html += '<div class="detail-card task-reward-card"><div class="detail-label">报酬 · REWARD</div><div class="task-reward-value">' + esc(task.reward) + '</div><div class="task-reward-sub">发布时写明的报酬；具体交付方式与发布人确认。</div></div>';
+  html += taskClaimSectionHtml(task);
   html += taskImageSectionHtml(task);
   html += '<div class="detail-card"><div class="detail-label">任务说明 · BRIEF</div><div class="task-desc-text">' + esc(task.description) + '</div></div>';
   html += '<div class="detail-card"><div class="detail-label">PUBLISHED BY · 发布人</div><div class="person-line"><span class="person-avatar">' + esc(firstChar(publisher.displayName)) + '</span><div class="person-info"><b>' + esc(publisher.displayName) + '</b><small>@' + esc(publisher.username) + (publisher.role === 'superadmin' ? ' · 超级管理员' : (publisher.role === 'admin' ? ' · 管理员' : '')) + '</small></div><div class="person-time">' + esc(fmtDateTime(task.createdAt)) + '<br>发布</div></div><div class="detail-coords">最近更新：' + esc(fmtDateTime(task.updatedAt || task.createdAt)) + '</div></div>';
@@ -1590,7 +1620,7 @@ function getTaskLayout(task) {
   }
   let y = Math.round(pinY - cardH / 2);
   y = clamp(y, 10, MAP_H - 10 - cardH);
-  return { x: Math.round(x), y: y, w: cardW, h: cardH, side: side, pinX: task.x, pinY: pinY, pinR: pinR, tipY: task.y, titleLines: titleLines, rewardText: rewardText, hasImage: !!(task.image && task.image.file), selected: selectedTaskId === task.id };
+  return { x: Math.round(x), y: y, w: cardW, h: cardH, side: side, pinX: task.x, pinY: pinY, pinR: pinR, tipY: task.y, titleLines: titleLines, rewardText: rewardText, hasImage: !!(task.image && task.image.file), claimed: !!task.claimedBy, selected: selectedTaskId === task.id };
 }
 function drawTask(ctx, task) {
   const L = getTaskLayout(task);
@@ -1614,7 +1644,10 @@ function drawTask(ctx, task) {
   ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   ctx.fillStyle = '#eab04d'; ctx.beginPath(); ctx.arc(tx + 4, ty + 8, 3.1, 0, Math.PI * 2); ctx.fill();
   ctx.font = '600 15px ' + FONT_SANS; ctx.fillStyle = '#e9bd79'; ctx.fillText('悬赏任务', tx + 13, ty - 1);
-  if (L.hasImage) {
+  if (L.claimed) {
+    ctx.textAlign = 'right'; ctx.font = '600 13px ' + FONT_SANS; ctx.fillStyle = '#a9dfbb';
+    ctx.fillText('已接取', L.x + L.w - 16, ty - 1); ctx.textAlign = 'left';
+  } else if (L.hasImage) {
     ctx.textAlign = 'right'; ctx.font = '500 13px ' + FONT_SANS; ctx.fillStyle = 'rgba(240,225,194,.52)';
     ctx.fillText('含配图', L.x + L.w - 16, ty); ctx.textAlign = 'left';
   }
@@ -2687,6 +2720,44 @@ async function removeTaskImage(task) {
   } catch (err) { handleApiError(err); }
   finally { actionBusy = false; }
 }
+async function onTaskClaimAction(act, btn) {
+  const task = selectedTaskId ? taskById(selectedTaskId) : null;
+  if (!task || actionBusy) return;
+  const me = server.me || {};
+  if (act === 'claim') {
+    if (me.role !== 'user') return;
+    if (task.claimedBy) { showToast('这个任务已经被接取了', true); return; }
+    actionBusy = true; if (btn) btn.disabled = true;
+    try {
+      const st = await api('/tasks/' + encodeURIComponent(task.id) + '/claim', { method: 'POST' });
+      selectedTaskId = task.id;
+      applyServerState(st);
+      selectedTaskId = task.id; renderSidebar(); scheduleOverlay(); updateCursor(currentHoverMap);
+      showToast('已接取任务「' + task.title + '」，记得和发布人确认交付与报酬');
+    } catch (err) {
+      handleApiError(err);
+      if (err.status === 409) { try { await refreshState(true); } catch (e) {} }
+    } finally { actionBusy = false; if (btn) btn.disabled = false; }
+    return;
+  }
+  if (act === 'release') {
+    const claimant = taskClaimant(task);
+    const own = taskIsMine(task);
+    const isAdminNow = isAdmin();
+    if (!claimant || (!own && !isAdminNow)) return;
+    const msg = own ? ('取消接取「' + task.title + '」？任务会重新开放给其他玩家。') : ('取消 ' + claimant.displayName + ' 的接取，重新开放任务？');
+    if (!window.confirm(msg)) return;
+    actionBusy = true; if (btn) btn.disabled = true;
+    try {
+      const st = await api('/tasks/' + encodeURIComponent(task.id) + '/claim', { method: 'DELETE' });
+      selectedTaskId = task.id;
+      applyServerState(st);
+      selectedTaskId = task.id; renderSidebar(); scheduleOverlay(); updateCursor(currentHoverMap);
+      showToast(own ? '已取消接取，任务重新开放' : '已取消对方接取，任务重新开放');
+    } catch (err) { handleApiError(err); }
+    finally { actionBusy = false; if (btn) btn.disabled = false; }
+  }
+}
 async function onTaskAction(act, btn) {
   const task = selectedTaskId ? taskById(selectedTaskId) : null;
   if (!task || !isAdmin()) return;
@@ -2783,6 +2854,8 @@ function onSidebarClick(e) {
   if (taskCardEl) { selectTask(taskCardEl.dataset.taskId, { reveal: true }); return; }
   const taskActEl = e.target.closest ? e.target.closest('[data-task-act]') : null;
   if (taskActEl) { onTaskAction(taskActEl.dataset.taskAct, taskActEl); return; }
+  const taskClaimEl = e.target.closest ? e.target.closest('[data-task-claim]') : null;
+  if (taskClaimEl) { onTaskClaimAction(taskClaimEl.dataset.taskClaim, taskClaimEl); return; }
   const taskViewEl = e.target.closest ? e.target.closest('[data-action="task-view-image"]') : null;
   if (taskViewEl) { const task = selectedTaskId ? taskById(selectedTaskId) : null; if (task && task.image) openImageViewer(task, 'task'); return; }
   const accountBtn = e.target.closest ? e.target.closest('[data-account-action]') : null;
