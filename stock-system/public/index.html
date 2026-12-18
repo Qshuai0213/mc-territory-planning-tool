@@ -16,7 +16,7 @@
 <meta property="og:url" content="https://eyescloud.club/stock/shares/">
 <meta name="twitter:card" content="summary_large_image">
 
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <nav class="sitenav"><div class="in">
@@ -128,64 +128,82 @@
   function lastRev(c){ var r=c.revenues||[]; return r[r.length-1]||{}; }
 
   /* ---------- 图表 ---------- */
+  function chartLegend(items){
+    var h = "<div class='chart-legend'>";
+    items.forEach(function(it){ h += "<span><i class='chart-swatch' style='background:" + it.color + "'></i>" + esc(it.name) + "</span>"; });
+    h += "<span class='chart-unit'>单位：w</span></div>";
+    return h;
+  }
   function svgWrap(inner, w, h){
-    return "<svg viewBox='0 0 "+w+" "+h+"' preserveAspectRatio='xMidYMid meet' class='chart'>"+inner+"</svg>";
+    return "<div class='chart-scroll'><svg viewBox='0 0 " + w + " " + h + "' preserveAspectRatio='xMidYMid meet' class='chart'>" + inner + "</svg></div>";
   }
 
   function lineChart(labels, values, color){
-    if(values.length < 2) return "<div class='hint'>至少需要两周数据才能画走势。</div>";
-    var W=680,H=240,pl=52,pr=18,pt=22,pb=34;
+    if(values.length < 2) return "<div class='chart-empty'><span class='ce-block'></span>至少需要两周数据，才能画出每股分红走势。</div>";
+    var W=780,H=300,pl=68,pr=24,pt=42,pb=48;
     var mn=Math.min.apply(null,values), mx=Math.max.apply(null,values);
     var pad=(mx-mn)*0.25 || 0.5;
     var lo=Math.max(0,mn-pad), hi=mx+pad;
     var stepX=(W-pl-pr)/(values.length-1);
     var y=function(v){ return pt+(H-pt-pb)*(1-(v-lo)/(hi-lo)); };
-    var s="";
+    var lineColor=color||'#72c77a';
+    var s='';
     for(var g=0;g<=3;g++){
-      var gy=pt+(H-pt-pb)*g/3, gv=hi-(hi-lo)*g/3;
-      s+="<line x1='"+pl+"' y1='"+gy+"' x2='"+(W-pr)+"' y2='"+gy+"' stroke='#9a9a9a' stroke-width='1' stroke-dasharray='4 4'/>";
-      s+="<text x='"+(pl-8)+"' y='"+(gy+4)+"' text-anchor='end' class='ca'>"+gv.toFixed(2)+"</text>";
+      var gy=Math.round(pt+(H-pt-pb)*g/3), gv=hi-(hi-lo)*g/3;
+      s+="<line x1='"+pl+"' y1='"+gy+"' x2='"+(W-pr)+"' y2='"+gy+"' stroke='#b4a583' stroke-width='2' stroke-dasharray='2 8' shape-rendering='crispEdges'/>";
+      s+="<text x='"+(pl-12)+"' y='"+(gy+4)+"' text-anchor='end' class='ca'>"+gv.toFixed(2)+"w</text>";
     }
+    s+="<line x1='"+pl+"' y1='"+(H-pb)+"' x2='"+(W-pr)+"' y2='"+(H-pb)+"' stroke='#342a1c' stroke-width='3' shape-rendering='crispEdges'/>";
     var pts=values.map(function(v,i){ return (pl+i*stepX)+","+y(v); });
-    s+="<polyline points='"+pts.join(" ")+"' fill='none' stroke='"+color+"' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'/>";
+    s+="<polyline points='"+pts.join(' ')+"' fill='none' stroke='#20170d' stroke-width='11' stroke-linejoin='miter' stroke-linecap='square' shape-rendering='crispEdges'/>";
+    s+="<polyline points='"+pts.join(' ')+"' fill='none' stroke='"+lineColor+"' stroke-width='5' stroke-linejoin='miter' stroke-linecap='square' shape-rendering='crispEdges'/>";
     values.forEach(function(v,i){
-      var cx=pl+i*stepX, cy=y(v);
-      s+="<rect x='"+(cx-6)+"' y='"+(cy-6)+"' width='12' height='12' fill='#fff' stroke='"+color+"' stroke-width='4'/>";
-      s+="<text x='"+cx+"' y='"+(cy-14)+"' text-anchor='middle' class='cv'>"+v.toFixed(2)+"</text>";
-      s+="<text x='"+cx+"' y='"+(H-pb+20)+"' text-anchor='middle' class='ca'>"+labels[i]+"</text>";
+      var cx=Math.round(pl+i*stepX), cy=Math.round(y(v));
+      s+="<rect x='"+(cx-7)+"' y='"+(cy-7)+"' width='14' height='14' fill='#ffe084' stroke='#20170c' stroke-width='3' shape-rendering='crispEdges'/>";
+      s+="<rect x='"+(cx-3)+"' y='"+(cy-3)+"' width='4' height='4' fill='#fff8d6' shape-rendering='crispEdges'/>";
+      s+="<text x='"+cx+"' y='"+Math.max(18,cy-15)+"' text-anchor='middle' class='cv'>"+v.toFixed(2)+"w</text>";
+      s+="<text x='"+cx+"' y='"+(H-pb+22)+"' text-anchor='middle' class='ca'>"+esc(labels[i])+"</text>";
     });
-    return svgWrap(s,W,H);
+    return chartLegend([{name:'每股分红',color:'#72c77a'}])+svgWrap(s,W,H);
   }
 
   function barChart(labels, series){
     var n=labels.length;
-    if(!n) return "<div class='hint'>还没有营收数据。</div>";
-    var W=680,H=240,pl=52,pr=18,pt=22,pb=38;
+    if(!n) return "<div class='chart-empty'><span class='ce-block'></span>还没有营收数据。</div>";
+    var W=780,H=300,pl=68,pr=24,pt=42,pb=48;
     var all=[]; series.forEach(function(s){ all=all.concat(s.values); });
     var hi=Math.max.apply(null,all)*1.15 || 1;
-    var band=(W-pl-pr)/n, bw=Math.min(26,(band-16)/series.length);
+    var band=(W-pl-pr)/n, bw=Math.min(34,(band-20)/series.length);
     var y=function(v){ return pt+(H-pt-pb)*(1-v/hi); };
-    var s="";
+    var s='';
     for(var g=0;g<=3;g++){
-      var gy=pt+(H-pt-pb)*g/3, gv=hi-(hi*g/3);
-      s+="<line x1='"+pl+"' y1='"+gy+"' x2='"+(W-pr)+"' y2='"+gy+"' stroke='#9a9a9a' stroke-width='1' stroke-dasharray='4 4'/>";
-      s+="<text x='"+(pl-8)+"' y='"+(gy+4)+"' text-anchor='end' class='ca'>"+gv.toFixed(0)+"</text>";
+      var gy=Math.round(pt+(H-pt-pb)*g/3), gv=hi-(hi*g/3);
+      s+="<line x1='"+pl+"' y1='"+gy+"' x2='"+(W-pr)+"' y2='"+gy+"' stroke='#b4a583' stroke-width='2' stroke-dasharray='2 8' shape-rendering='crispEdges'/>";
+      s+="<text x='"+(pl-12)+"' y='"+(gy+4)+"' text-anchor='end' class='ca'>"+Math.round(gv)+"w</text>";
     }
+    s+="<line x1='"+pl+"' y1='"+(H-pb)+"' x2='"+(W-pr)+"' y2='"+(H-pb)+"' stroke='#342a1c' stroke-width='3' shape-rendering='crispEdges'/>";
     labels.forEach(function(lab,i){
       var x0=pl+band*i+(band-series.length*bw)/2;
       series.forEach(function(ser,j){
         var v=ser.values[i]||0;
-        var bx=x0+j*bw, by=y(v), bh=(H-pb)-by;
-        s+="<rect x='"+bx+"' y='"+by+"' width='"+(bw-4)+"' height='"+Math.max(0,bh)+"' fill='"+ser.color+"' stroke='#2b2b2b' stroke-width='2'/>";
+        var bx=Math.round(x0+j*bw), by=Math.round(y(v));
+        var bh=Math.max(0,(H-pb)-by);
+        if(v>0){
+          s+="<rect x='"+bx+"' y='"+by+"' width='"+(bw-6)+"' height='"+bh+"' fill='"+ser.color+"' stroke='#1e170d' stroke-width='3' shape-rendering='crispEdges'/>";
+          s+="<rect x='"+(bx+3)+"' y='"+(by+3)+"' width='"+Math.max(0,bw-16)+"' height='3' fill='rgba(255,255,255,.42)' shape-rendering='crispEdges'/>";
+          s+="<rect x='"+(bx+bw-11)+"' y='"+(by+6)+"' width='3' height='"+Math.max(0,bh-8)+"' fill='rgba(0,0,0,.22)' shape-rendering='crispEdges'/>";
+          s+="<text x='"+Math.round(bx+(bw-6)/2)+"' y='"+Math.max(18,by-7)+"' text-anchor='middle' class='cv'>"+fmt(v)+"</text>";
+        }
       });
-      s+="<text x='"+(pl+band*i+band/2)+"' y='"+(H-pb+20)+"' text-anchor='middle' class='ca'>"+lab+"</text>";
+      s+="<text x='"+Math.round(pl+band*i+band/2)+"' y='"+(H-pb+22)+"' text-anchor='middle' class='ca'>"+esc(lab)+"</text>";
     });
-    return svgWrap(s,W,H);
+    return chartLegend(series.map(function(ser){return {name:ser.name,color:ser.color};}))+svgWrap(s,W,H);
   }
 
   /* ---------- 列表 ---------- */
   function renderList(){
     $("viewList").style.display="";
+    $("heroAuth").style.display="";
     $("viewDetail").style.display="none";
     $("crumb").textContent = "/ 公司列表";
     $("sub").textContent = "共 " + (STATE.companies||[]).length + " 家商号 · 点一张卡片进入";
@@ -205,8 +223,8 @@
           "<div><b class='green'>"+fmt(rev.perShare)+"</b><span>最新每股</span></div>"+
           "<div><b>"+(c.announcements||[]).length+"</b><span>公告</span></div>"+
         "</div>"+
-        "<div class='card-f'>第 "+(c.currentWeek||"-")+" 周 · 分红 "+
-          Math.round((c.payoutRatio||0.7)*100)+"% · 点击进入 →</div>";
+        "<div class='card-f'><span class='card-week'>第 "+(c.currentWeek||"-")+" 周 · 分红 "+
+          Math.round((c.payoutRatio||0.7)*100)+"%</span><span class='card-cta'>点击进入 →</span></div>";
       box.appendChild(el);
     });
     if(!(STATE.companies||[]).length){
@@ -220,6 +238,7 @@
     if(!c){ location.hash="#/"; return; }
     $("viewList").style.display="none";
     $("viewDetail").style.display="";
+    $("heroAuth").style.display="none";
     $("crumb").textContent = "/ " + c.name;
     $("sub").textContent = c.tagline || "";
 
@@ -238,12 +257,12 @@
     $("rateTxt").textContent = Math.round((c.payoutRatio||0.7)*100)+"%";
 
     // 图表
-    var labels=revs.map(function(r){return "W"+r.week;});
+    var labels=revs.map(function(r){return "第"+r.week+"周";});
     var pers=revs.map(function(r){return Number(r.perShare)||0;});
-    $("lineChart").innerHTML = lineChart(labels, pers, "#1e7a3a");
+    $("lineChart").innerHTML = lineChart(labels, pers, "#72c77a");
     $("barChart").innerHTML = barChart(labels, [
-      {name:"收入", color:"#4a8fd4", values:revs.map(function(r){return Number(r.income)||0;})},
-      {name:"支出", color:"#c0392b", values:revs.map(function(r){return Number(r.expense)||0;})}
+      {name:"收入", color:"#62bb73", values:revs.map(function(r){return Number(r.income)||0;})},
+      {name:"支出", color:"#d85742", values:revs.map(function(r){return Number(r.expense)||0;})}
     ]);
 
     // 公告

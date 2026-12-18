@@ -15,6 +15,7 @@
 - 在线入口：`https://eyescloud.club/stock/`（股权交易所首页；`/stock/login.html` 登录/注册、`/stock/admin.html` 管理后台；旧 `/stock/shares/` 自动跳转）
 - 源码目录：`stock-system/`
   - `public/`：只保留股权交易所（首页/登录注册/管理后台/样式/像素纹理），已改为 Minecraft 像素风与手机响应式；原领地介绍、市场、意见箱已删除；内联 API 地址均为 `/stock/api`
+  - 详情页内部统一 Minecraft 风格：公司卡片为木牌标题 + 石质数据槽；图表为像素坐标图并带图例/数值标签；表格为深色草方块表头 + 斑马纹；手机端图表/表格可横向滑动并显示提示
   - `api.cjs`：保留原云函数业务逻辑，数据库访问改为本地适配层
   - `local-db.cjs`：本地 JSON 行存储，兼容原 PostgREST 查询/写入语法
   - `server.mjs`：同时提供 `/stock/` 静态文件与 `/stock/api/`，无需云函数 SDK
