@@ -248,14 +248,14 @@ async function handleQuestionnaireAdminLogin(req, res) {
   const password = String(b.password || '');
   const user = data.users.find(function (u) { return u.username.toLowerCase() === username; });
   if (!user || !verifyPassword(user, password)) throw new HttpError(401, '用户名或密码不正确');
-  if (user.role !== 'admin') throw new HttpError(403, '这个账号不是规划台管理员，不能登录问卷管理台');
+  if (!isAdminRole(user)) throw new HttpError(403, '这个账号不是规划台管理员，不能登录问卷管理台');
   createSession(user.id, res);
   sendJson(res, 200, { ok: true, username: user.username, displayName: user.displayName || user.username });
 }
 function handleQuestionnaireAdminSession(req, res) {
   const user = currentUser(req);
   if (!user) throw new HttpError(401, '请先登录');
-  if (user.role !== 'admin') throw new HttpError(403, '这个账号不是规划台管理员');
+  if (!isAdminRole(user)) throw new HttpError(403, '这个账号不是规划台管理员');
   sendJson(res, 200, { ok: true, username: user.username, displayName: user.displayName || user.username });
 }
 
@@ -293,16 +293,17 @@ for (const it of data.items) {
 if (legendMigrated) bumpSave();
 
 let seededAdmin = false;
-if (!data.users.some(function (u) { return u.role === 'admin'; })) {
-  const existing = data.users.find(function (u) { return u.username.toLowerCase() === ADMIN_USERNAME; });
+if (!data.users.some(function (u) { return u.role === 'superadmin'; })) {
+  let existing = data.users.find(function (u) { return u.username.toLowerCase() === ADMIN_USERNAME; });
+  if (!existing) existing = data.users.find(function (u) { return u.role === 'admin'; });
   if (existing) {
-    existing.role = 'admin';
+    existing.role = 'superadmin';
     if (!existing.displayName) existing.displayName = ADMIN_DISPLAY_NAME;
     seededAdmin = true;
   } else {
     const pw = hashPassword(ADMIN_PASSWORD);
     data.users.push({
-      id: newId('u_'), username: ADMIN_USERNAME, displayName: ADMIN_DISPLAY_NAME, role: 'admin',
+      id: newId('u_'), username: ADMIN_USERNAME, displayName: ADMIN_DISPLAY_NAME, role: 'superadmin',
       passwordSalt: pw.passwordSalt, passwordHash: pw.passwordHash, createdAt: nowIso()
     });
     seededAdmin = true;
@@ -312,7 +313,7 @@ if (!data.users.some(function (u) { return u.role === 'admin'; })) {
 
 // 迁移：区域只作为「区域规划」，不参与建设/验收状态；普通用户建筑固定 40%、默认规划中，并保存目标建筑类别。
 let submissionMigrated = false;
-const roleByUserId = new Map(data.users.map(function (u) { return [u.id, u.role]; }));
+const roleByUserId = new Map(data.users.map(function (u) { return [u.id, isAdminRole(u) ? 'admin' : u.role]; }));
 for (const it of data.items) {
   if (it.type === 'zone') {
     if (it.status !== 'zoning') { it.status = 'zoning'; submissionMigrated = true; }
@@ -381,9 +382,15 @@ function requireUser(req) {
   if (!u) throw new HttpError(401, '请先登录');
   return u;
 }
+function isAdminRole(user) { return !!(user && (user.role === 'admin' || user.role === 'superadmin')); }
 function requireAdmin(req) {
   const u = requireUser(req);
-  if (u.role !== 'admin') throw new HttpError(403, '只有管理员可以执行这个操作');
+  if (!isAdminRole(u)) throw new HttpError(403, '只有管理员可以执行这个操作');
+  return u;
+}
+function requireSuperAdmin(req) {
+  const u = requireUser(req);
+  if (u.role !== 'superadmin') throw new HttpError(403, '只有超级管理员可以调整身份');
   return u;
 }
 
@@ -560,6 +567,7 @@ async function handleCreateAccount(req, res) {
   if (password.length < 6) throw new HttpError(400, '初始密码至少需要 6 位');
   if (password.length > 100) throw new HttpError(400, '密码太长了');
   const role = b.role === 'admin' ? 'admin' : 'user';
+  if (role === 'admin' && admin.role !== 'superadmin') throw new HttpError(403, '只有超级管理员可以创建管理员账号');
   if (data.users.some(function (u) { return u.username.toLowerCase() === username.toLowerCase(); })) throw new HttpError(409, '这个游戏内 ID 已经有账号了');
   const pw = hashPassword(password);
   data.users.push({ id: newId('u_'), username: username, displayName: username, role: role, passwordSalt: pw.passwordSalt, passwordHash: pw.passwordHash, createdAt: nowIso() });
@@ -567,11 +575,24 @@ async function handleCreateAccount(req, res) {
   const out = stateFor(admin); out.createdAccount = username;
   sendJson(res, 200, out);
 }
+async function handleSetUserRole(req, res, id) {
+  const actor = requireSuperAdmin(req);
+  const target = data.users.find(function (u) { return u.id === id; });
+  if (!target) throw new HttpError(404, '找不到这个账号');
+  if (target.id === actor.id) throw new HttpError(400, '不能修改自己的身份；请让另一位超级管理员操作');
+  const b = await readJson(req);
+  const role = String(b.role || '');
+  if (['user', 'admin', 'superadmin'].indexOf(role) < 0) throw new HttpError(400, '身份无效');
+  if (target.role !== role) { target.role = role; bumpSave(); }
+  const out = stateFor(actor); out.roleChanged = { username: target.username, role: role };
+  sendJson(res, 200, out);
+}
 async function handleResetAccountPassword(req, res, id) {
   const admin = requireAdmin(req);
   const target = data.users.find(function (u) { return u.id === id; });
   if (!target) throw new HttpError(404, '找不到这个账号');
   if (target.id === admin.id) throw new HttpError(400, '请用右上角的钥匙修改自己的密码');
+  if (admin.role !== 'superadmin' && isAdminRole(target)) throw new HttpError(403, '只有超级管理员可以重置管理员账号的密码');
   const b = await readJson(req);
   const np = String(b.newPassword == null ? '' : b.newPassword);
   if (np.length < 6) throw new HttpError(400, '新密码至少需要 6 位');
@@ -649,7 +670,7 @@ async function handleBaseMapReset(req, res) {
 }
 function canEditItemImage(user, item) {
   if (!item || item.type !== 'building') return false;
-  if (user.role === 'admin') return true;
+  if (isAdminRole(user)) return true;
   return item.createdBy === user.id && (item.status === 'pending' || item.status === 'rejected');
 }
 function serveItemImage(req, res, id) {
@@ -803,7 +824,7 @@ async function handleImportLegacy(req, res) {
 async function handleCreateItem(req, res) {
   const user = requireUser(req);
   const b = await readJson(req);
-  const isAdmin = user.role === 'admin';
+  const isAdmin = isAdminRole(user);
   if (b.type !== 'building' && b.type !== 'road' && b.type !== 'zone') throw new HttpError(400, '只能提交建筑、道路或区域');
   if ((b.type === 'road' || b.type === 'zone') && !isAdmin) throw new HttpError(403, '只有管理员可以规划道路和区域');
   let categoryId = 'planning', targetCategoryId = null;
@@ -842,13 +863,13 @@ async function handlePatchItem(req, res, id) {
   const item = findItem(id);
   const own = item.createdBy === user.id;
   const editableByOwner = own && (item.status === 'pending' || item.status === 'rejected');
-  if (user.role !== 'admin' && !editableByOwner) throw new HttpError(403, '当前状态不能修改这条规划');
+  if (!isAdminRole(user) && !editableByOwner) throw new HttpError(403, '当前状态不能修改这条规划');
   const b = await readJson(req);
   const metaSnapshot = function () { return JSON.stringify({ name: item.name, purpose: item.purpose, categoryId: item.categoryId, targetCategoryId: item.targetCategoryId, labelScale: item.labelScale, labelSide: item.labelSide, width: item.width }); };
   const geomSnapshot = function () { return JSON.stringify(item.type === 'building' ? { x: item.x, y: item.y } : { points: item.points }); };
   const metaBefore = metaSnapshot(), geomBefore = geomSnapshot();
   validateItemFields(b, item);
-  if (user.role === 'admin') {
+  if (isAdminRole(user)) {
     if (b.categoryId !== undefined) item.categoryId = validCategoryId(b.categoryId);
     if (item.type === 'building' && b.targetCategoryId !== undefined) item.targetCategoryId = validTargetCategoryId(b.targetCategoryId);
     if (item.type === 'building') {
@@ -897,7 +918,7 @@ async function handleAction(req, res, id) {
   const item = findItem(id);
   const b = await readJson(req);
   const action = String(b.action || '');
-  const isAdmin = user.role === 'admin';
+  const isAdmin = isAdminRole(user);
   const own = item.createdBy === user.id;
   const note = b.note == null ? '' : cleanName(b.note);
   const now = nowIso();
@@ -966,7 +987,7 @@ async function handleDeleteItem(req, res, id) {
   if (idx < 0) throw new HttpError(404, '找不到这条规划，可能已被删除');
   const item = data.items[idx];
   const ownEditable = item.createdBy === user.id && (item.status === 'pending' || item.status === 'rejected');
-  if (user.role !== 'admin' && !ownEditable) throw new HttpError(403, '只有管理员，或待审批/已驳回的提交人，可以删除这条规划');
+  if (!isAdminRole(user) && !ownEditable) throw new HttpError(403, '只有管理员，或待审批/已驳回的提交人，可以删除这条规划');
   data.items.splice(idx, 1);
   bumpSave();
   sendJson(res, 200, stateFor(user));
@@ -1043,6 +1064,8 @@ async function handleApi(req, res, url) {
   if (p === '/api/logout' && method === 'POST') return await handleLogout(req, res);
   if (p === '/api/account/password' && method === 'POST') return await handlePassword(req, res);
   if (p === '/api/users' && method === 'POST') return await handleCreateAccount(req, res);
+  const urm = p.match(/^\/api\/users\/([^/]+)\/role$/);
+  if (urm && method === 'POST') return await handleSetUserRole(req, res, decodeURIComponent(urm[1]));
   const um = p.match(/^\/api\/users\/([^/]+)\/password$/);
   if (um && method === 'POST') return await handleResetAccountPassword(req, res, decodeURIComponent(um[1]));
   if (p === '/api/map-base' && (method === 'GET' || method === 'HEAD')) return serveCustomBaseMap(req, res);

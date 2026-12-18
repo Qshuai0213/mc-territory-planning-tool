@@ -118,7 +118,9 @@ function fmtShort(iso) {
   return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
 }
 function fmtClock(d) { return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
-function isAdmin() { return !!(server.me && server.me.role === 'admin'); }
+function roleIsAdmin(role) { return role === 'admin' || role === 'superadmin'; }
+function roleLabel(role) { return role === 'superadmin' ? '超级管理员' : role === 'admin' ? '管理员' : '普通用户'; }
+function isAdmin() { return !!(server.me && roleIsAdmin(server.me.role)); }
 function isGuest() { return !!(server.me && server.me.role === 'guest'); }
 function isMine(item) { return !!(server.me && item.createdBy === server.me.id); }
 function isPublicStatus(s) { return s === 'in_progress' || s === 'acceptance_pending' || s === 'completed' || s === 'imported' || s === 'zoning'; }
@@ -257,14 +259,16 @@ function adminTabsHtml() {
 }
 
 function renderAccounts() {
+  const rank = { superadmin: 0, admin: 1, user: 2 };
   const users = (server.users || []).slice().sort(function (a, b) {
-    const ra = a.role === 'admin' ? 0 : 1, rb = b.role === 'admin' ? 0 : 1;
+    const ra = rank[a.role] === undefined ? 3 : rank[a.role], rb = rank[b.role] === undefined ? 3 : rank[b.role];
     if (ra !== rb) return ra - rb;
     return String(a.createdAt || '').localeCompare(String(b.createdAt || '')) || String(a.username).localeCompare(String(b.username));
   });
+  const isSuper = !!(server.me && server.me.role === 'superadmin');
   let html = '<div class="side-head"><div><div class="eyebrow">ACCOUNTS</div><h2>账号管理</h2></div></div>';
   html += '<div class="side-tabs">' + adminTabsHtml() + '</div>';
-  html += '<p class="side-desc">目前所有账号都在这里。新建账号时，游戏内 ID 就是登录账号，初始密码由管理员设置。</p>';
+  html += '<p class="side-desc">' + (isSuper ? '你是超级管理员，可以调整其他人的身份：普通用户、管理员或超级管理员。自己的身份不能自己改。' : '目前所有账号都在这里。新建账号时，游戏内 ID 就是登录账号，初始密码由管理员设置。') + '</p>';
   html += '<button type="button" class="account-new-btn" data-account-action="new">＋ 新建账号</button>';
   html += '<div class="account-list">';
   for (let i = 0; i < users.length; i++) {
@@ -272,19 +276,46 @@ function renderAccounts() {
     const isMe = !!(server.me && server.me.id === u.id);
     const count = server.items.filter(function (it) { return it.createdBy === u.id; }).length;
     const created = u.createdAt ? fmtDateTime(u.createdAt) : '—';
+    const roleClass = u.role === 'superadmin' ? ' is-super' : (u.role === 'admin' ? ' is-admin' : '');
+    let roleControls = '';
+    if (isSuper && !isMe) {
+      roleControls = '<div class="account-role-edit"><label for="roleSel-' + esc(u.id) + '">身份</label><select id="roleSel-' + esc(u.id) + '" data-role-select data-user-id="' + esc(u.id) + '">' +
+        ['user', 'admin', 'superadmin'].map(function (r) { return '<option value="' + r + '"' + (u.role === r ? ' selected' : '') + '>' + roleLabel(r) + '</option>'; }).join('') +
+        '</select><button type="button" class="account-reset-btn" data-account-action="role" data-user-id="' + esc(u.id) + '">保存身份</button></div>';
+    }
+    let resetBtn = '';
+    if (!isMe && (isSuper || !roleIsAdmin(u.role))) resetBtn = '<button type="button" class="account-reset-btn" data-account-action="reset" data-user-id="' + esc(u.id) + '">重置密码</button>';
     html += '<div class="account-card">' +
       '<div class="account-avatar">' + esc(firstChar(u.displayName || u.username)) + '</div>' +
       '<div class="account-main"><div class="account-top"><b class="account-name">' + esc(u.username) + '</b>' +
-      '<span class="account-role' + (u.role === 'admin' ? ' is-admin' : '') + '">' + (u.role === 'admin' ? '管理员' : '普通用户') + '</span>' +
+      '<span class="account-role' + roleClass + '">' + roleLabel(u.role) + '</span>' +
       (isMe ? '<span class="account-you">当前登录</span>' : '') + '</div>' +
       '<div class="account-sub">' + (u.displayName && u.displayName !== u.username ? '显示名：' + esc(u.displayName) : '游戏内 ID') + '</div>' +
-      '<div class="account-meta">创建 ' + esc(created) + ' · 规划标注 ' + count + ' 条</div>' +
-      (!isMe ? '<button type="button" class="account-reset-btn" data-account-action="reset" data-user-id="' + esc(u.id) + '">重置密码</button>' : '') +
+      '<div class="account-meta">创建 ' + esc(created) + ' · 规划标注 ' + count + ' 条</div>' + roleControls + resetBtn +
       '</div></div>';
   }
   html += '</div>';
-  html += '<p class="side-tip">账号由管理员统一开通。玩家登录后，可以用右上角的钥匙修改自己的密码。</p>';
+  html += '<p class="side-tip">' + (isSuper ? '超级管理员可调整所有人的身份（不能改自己）；身份调整即时生效。普通管理员不能调整身份或创建管理员账号。' : '账号由管理员统一开通。玩家登录后，可以用右上角的钥匙修改自己的密码。') + '</p>';
   byId('sidebarBody').innerHTML = html;
+}
+
+async function submitAccountRole(btn) {
+  if (!(server.me && server.me.role === 'superadmin')) return;
+  const card = btn.closest ? btn.closest('.account-card') : null;
+  const sel = card ? card.querySelector('[data-role-select]') : null;
+  if (!sel) return;
+  const uid = btn.dataset.userId || sel.dataset.userId;
+  const role = sel.value;
+  btn.disabled = true;
+  try {
+    const st = await api('/users/' + encodeURIComponent(uid) + '/role', { method: 'POST', body: { role: role } });
+    applyServerState(st);
+    const name = st.roleChanged && st.roleChanged.username ? '@' + st.roleChanged.username : '账号';
+    showToast('已把 ' + name + ' 的身份改为「' + roleLabel(role) + '」');
+  } catch (err) {
+    btn.disabled = false;
+    showToast(err.message || '身份没有改成', true);
+  }
 }
 
 function qnFieldsHtml(it) {
@@ -573,7 +604,7 @@ function renderDetail(item) {
 
   html += '<div class="detail-card"><div class="detail-label">SUBMITTED BY · 提交人</div>' +
     '<div class="person-line"><span class="person-avatar">' + esc(firstChar(creator.displayName)) + '</span>' +
-    '<div class="person-info"><b>' + esc(creator.displayName) + '</b><small>@' + esc(creator.username) + (creator.role === 'admin' ? ' · 管理员' : '') + '</small></div>' +
+    '<div class="person-info"><b>' + esc(creator.displayName) + '</b><small>@' + esc(creator.username) + (creator.role === 'superadmin' ? ' · 超级管理员' : (creator.role === 'admin' ? ' · 管理员' : '')) + '</small></div>' +
     '<div class="person-time">' + esc(fmtDateTime(item.createdAt)) + '<br>提交</div></div>' +
     '<div class="detail-coords">最近更新：' + esc(fmtDateTime(item.updatedAt)) + '</div></div>';
 
@@ -620,9 +651,9 @@ function renderUserChrome() {
   byId('userDisplay').textContent = u.displayName;
   byId('userHandle').textContent = guest ? '只读浏览' : '@' + u.username;
   const role = byId('roleBadge');
-  role.textContent = u.role === 'admin' ? '管理员' : (guest ? '访客' : '普通用户');
-  role.className = 'role-badge ' + (u.role === 'admin' ? 'role-admin' : (guest ? 'role-guest' : 'role-user'));
-  document.body.classList.toggle('is-admin', u.role === 'admin');
+  role.textContent = u.role === 'superadmin' ? '超级管理员' : (u.role === 'admin' ? '管理员' : (guest ? '访客' : '普通用户'));
+  role.className = 'role-badge ' + (u.role === 'superadmin' ? 'role-superadmin' : (u.role === 'admin' ? 'role-admin' : (guest ? 'role-guest' : 'role-user')));
+  document.body.classList.toggle('is-admin', roleIsAdmin(u.role));
   document.body.classList.toggle('is-guest', guest);
   const lo = byId('btnLogout'); if (lo) { lo.textContent = guest ? '退出访客' : '退出'; lo.title = guest ? '退出访客模式，返回登录页' : '退出登录'; }
 }
@@ -2069,6 +2100,9 @@ let accountCreateSubmitting = false, passwordResetSubmitting = false, resetAccou
 function openCreateAccountDialog() {
   if (!isAdmin()) return;
   byId('createAccountUsername').value = ''; byId('createAccountPassword').value = ''; byId('createAccountRole').value = 'user';
+  const canMakeAdmin = !!(server.me && server.me.role === 'superadmin');
+  const adminRoleOpt = byId('createAccountRole').querySelector('option[value="admin"]');
+  if (adminRoleOpt) { adminRoleOpt.disabled = !canMakeAdmin; adminRoleOpt.hidden = !canMakeAdmin; }
   byId('createAccountError').hidden = true;
   byId('createAccountDialog').showModal();
   setTimeout(function () { byId('createAccountUsername').focus(); }, 30);
@@ -2300,6 +2334,7 @@ function onSidebarClick(e) {
   if (accountBtn) {
     if (accountBtn.dataset.accountAction === 'new') openCreateAccountDialog();
     else if (accountBtn.dataset.accountAction === 'reset') openResetAccountDialog(accountBtn.dataset.userId);
+    else if (accountBtn.dataset.accountAction === 'role') submitAccountRole(accountBtn);
     return;
   }
   const qFilterEl = e.target.closest ? e.target.closest('[data-qfilter]') : null;
@@ -2688,8 +2723,8 @@ async function enterApp(st, resetTab) {
   byId('authView').hidden = true; byId('appView').hidden = false;
   if (resetTab) {
     selectedId = null; roadDraft = null; areaDraft = null; zoneResizeDrag = null; measureDraft = null; measureResult = null; currentTool = 'pan';
-    activeTab = st.me.role === 'admin' ? 'queue' : 'all';
-    if (st.me.role === 'admin') { try { if ((new URLSearchParams(location.search).get('tab') || '') === 'questionnaires') activeTab = 'questionnaires'; } catch (e) {} }
+    activeTab = roleIsAdmin(st.me.role) ? 'queue' : 'all';
+    if (roleIsAdmin(st.me.role)) { try { if ((new URLSearchParams(location.search).get('tab') || '') === 'questionnaires') activeTab = 'questionnaires'; } catch (e) {} }
     clearUndoHistory();
   }
   applyServerState(st, { resetTab: false });
