@@ -4,6 +4,13 @@
 
 把之前的单机规划地图升级成了多人网站：**普通用户用管理员开通的游戏内 ID 账号登录并提交规划；管理员负责审批验收，也拥有完整的规划能力（建筑 / 道路 / 区域 / 底图 / 显示样式）**。
 
+## 访问入口与 ICP 备用入口（2026-12-18）
+
+- 域名入口：`https://eyescloud.club/`（A 规划台）、`https://eyescloud.club:8443/`（B 规划台）。域名已在腾讯云备案，但当前 A 站所在的阿里云国内 ECS 没有接入备案，国内直连会被阿里云 ICP 拦截（HTTP 返回 `403 Server: Beaver` / `Non-compliance ICP Filing`，HTTPS 被重置）；用代理/海外出口仍可访问。
+- **临时直连 IP 入口（无需域名）**：A 站 `http://39.97.160.156/`（自动 301 到 `https://39.97.160.156/`）、B 站 `https://39.97.160.156:8443/`。Nginx 对 IP 的 443/8443 默认 server 使用 Let's Encrypt 短效 IP 证书（`/etc/lego/certificates/39.97.160.156.*`，约 6 天有效），不影响原域名配置。
+- 续期：`/etc/systemd/system/eyescloud-ip-cert-renew.timer` 每天 04/16 点后检查，脚本 `/usr/local/sbin/renew-eyescloud-ip-cert.sh`；与域名证书续期共用 `/run/lego-renew-eyescloud.lock`，避免同时停 Nginx。Nginx 配置 `/etc/nginx/conf.d/mc-plan-website-ip.conf`；变更前备份在 `/var/backups/eyescloud-ip-entry-20261218151127`。
+- 根治仍建议：在阿里云办理「新增接入」备案，或使用已有接入备案的腾讯云入口。IP 入口只是备案接入完成前的临时访问方式。
+
 ## 领地 3D 浏览
 
 规划台右上角「立体」按钮会打开领地 3D 模型全屏浏览层（5.41 MB 不减面的轻量模型）。左键拖动旋转、滚轮缩放、右键拖动平移、WASD 移动；按「返回规划」或 Esc 回到 2D 规划台。3D 浏览不影响现有规划数据与操作。当前仅 A 站（eyescloud.club）启用该入口；B 站暂保持 v1.2.4，3D 建模先留空。3D 浏览页显示截止日期：2026-12-17（今天）。
