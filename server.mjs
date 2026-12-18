@@ -110,6 +110,89 @@ function saveData() {
   fs.renameSync(tmp, DATA_FILE);
 }
 function nowIso() { return new Date().toISOString(); }
+const QUESTIONNAIRE_FILE = path.join(DATA_DIR, 'questionnaires.json');
+const QN_OPTIONS = {
+  likes: ['盖房子 / 搭建筑','种地 / 养殖','挖矿 / 囤物资','跑图 / 探险','做买卖 / 攒钱','红石 / 做装置','张罗活动 / 交朋友','当后勤 / 帮把手','打架 / PvP','其他，我自己说'],
+  roles: ['规划师：画图、定方向','建造师：动手盖起来','资源管家：种田、挖矿','外交官：对外联络','活动策划：张罗大家玩','账房先生：记账、算分红','秩序维护：定规矩、评理','新人导师：带带新朋友','探索者：去外面找新地方','我还没想好，先当吉祥物'],
+  civ: ['没玩过，但有点好奇','玩过一点，还在摸索','玩过，喜欢慢慢把小聚落养大','玩过，喜欢热热闹闹一起协作','玩过，喜欢研究规则、分工和经营','玩过，更喜欢自由自在','其他，我自己说'],
+  social: ['慢慢熟起来，先互相打个招呼','热热闹闹的，随时能搭上话','各忙各的，需要时互相搭把手','先把规矩说清楚，按约定来','随缘，碰到就聊两句','其他，我自己说'],
+  pvp: ['偏 PvE 一点：一起盖、一起过日子','偏 PvP 一点：有输有赢才带劲','都可以，看伙伴和当时的氛围','随大流，大家选什么我都可以'],
+  rules: ['是，愿意一起守规矩','否，我还想再想想']
+};
+const QN_STATUS = ['pending', 'approved', 'chat'];
+const QN_STATUS_LABEL = { pending: '待看', approved: '已通过', chat: '先聊聊' };
+function loadQuestionnaires() {
+  try {
+    if (!fs.existsSync(QUESTIONNAIRE_FILE)) return [];
+    const d = JSON.parse(fs.readFileSync(QUESTIONNAIRE_FILE, 'utf8'));
+    return Array.isArray(d) ? d.filter(function (x) { return x && typeof x === 'object' && x.id; }) : [];
+  } catch (e) { console.error('问卷文件读取失败:', e && e.message); return []; }
+}
+function saveQuestionnaires() {
+  const tmp = QUESTIONNAIRE_FILE + '.tmp-' + process.pid;
+  fs.writeFileSync(tmp, JSON.stringify(questionnaires, null, 2), 'utf8');
+  fs.renameSync(tmp, QUESTIONNAIRE_FILE);
+}
+function qText(v, max) { return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max); }
+function qPickMany(v, allowed, label) {
+  if (!Array.isArray(v)) throw new HttpError(400, label + ' 至少选一个');
+  const out = [];
+  for (const raw of v) {
+    const s = qText(raw, 80); if (!s) continue;
+    if (allowed.indexOf(s) < 0) throw new HttpError(400, label + ' 里有不认识的选项，刷新后再试试');
+    if (out.indexOf(s) < 0) out.push(s);
+  }
+  if (!out.length) throw new HttpError(400, label + ' 至少选一个');
+  return out.slice(0, 20);
+}
+function qPickOne(v, allowed, label) {
+  const s = qText(v, 100);
+  if (!s) throw new HttpError(400, label + ' 还没选');
+  if (allowed.indexOf(s) < 0) throw new HttpError(400, label + ' 的选项不认识，刷新后再试试');
+  return s;
+}
+function qCounts() {
+  const c = { total: questionnaires.length, pending: 0, approved: 0, chat: 0 };
+  questionnaires.forEach(function (q) { if (c[q.status] !== undefined) c[q.status]++; });
+  return c;
+}
+async function handleQuestionnaireSubmit(req, res) {
+  const b = await readJson(req);
+  const gameId = validAccountName(b.gameId);
+  const a = b.answers;
+  if (!a || typeof a !== 'object' || Array.isArray(a)) throw new HttpError(400, '答案格式不太对，再试一次');
+  const answers = {
+    likes: qPickMany(a.likes, QN_OPTIONS.likes, '第 1 题'),
+    likesOther: qText(a.likesOther, 100),
+    roles: qPickMany(a.roles, QN_OPTIONS.roles, '第 2 题'),
+    rolesOther: qText(a.rolesOther, 100),
+    civ: qPickOne(a.civ, QN_OPTIONS.civ, '第 3 题'),
+    civExtra: qText(a.civExtra, 240),
+    social: qPickOne(a.social, QN_OPTIONS.social, '第 4 题'),
+    socialExtra: qText(a.socialExtra, 160),
+    pvp: qPickOne(a.pvp, QN_OPTIONS.pvp, '第 5 题'),
+    rules: qPickOne(a.rules, QN_OPTIONS.rules, '第 6 题')
+  };
+  const rec = { id: newId('q_'), gameId: gameId, answers: answers, createdAt: nowIso(), status: 'pending', reviewedAt: null, reviewedBy: null, reviewNote: '' };
+  questionnaires.unshift(rec); saveQuestionnaires();
+  sendJson(res, 201, { ok: true, id: rec.id, message: '收到啦，谢谢你的认真回答。' });
+}
+async function handleQuestionnaireList(req, res) {
+  requireAdmin(req);
+  sendJson(res, 200, { ok: true, items: questionnaires, counts: qCounts(), options: QN_OPTIONS, statuses: QN_STATUS_LABEL });
+}
+async function handleQuestionnaireReview(req, res, id) {
+  const admin = requireAdmin(req);
+  const q = questionnaires.find(function (x) { return x.id === id; });
+  if (!q) throw new HttpError(404, '找不到这份问卷');
+  const b = await readJson(req);
+  const status = String(b.status || '');
+  if (QN_STATUS.indexOf(status) < 0) throw new HttpError(400, '审核状态不认识');
+  q.status = status; q.reviewedAt = nowIso(); q.reviewedBy = admin.username; q.reviewNote = qText(b.note, 200);
+  saveQuestionnaires();
+  sendJson(res, 200, { ok: true, item: q, counts: qCounts() });
+}
+
 function newId(prefix) { return prefix + crypto.randomBytes(8).toString('hex'); }
 
 function hashPassword(password) {
@@ -132,6 +215,7 @@ function publicUser(u) {
 }
 
 let data = loadData();
+let questionnaires = loadQuestionnaires();
 let legendMigrated = false;
 data.legend = normalizeLegend(data.legend);
 for (const it of data.items) {
@@ -881,6 +965,10 @@ async function handleApi(req, res, url) {
     if (!user) throw new HttpError(401, '请先登录');
     return sendJson(res, 200, stateFor(user));
   }
+  if (p === '/api/questionnaires' && method === 'POST') return await handleQuestionnaireSubmit(req, res);
+  if (p === '/api/questionnaires' && method === 'GET') return await handleQuestionnaireList(req, res);
+  const qm = p.match(/^\/api\/questionnaires\/([^/]+)\/review$/);
+  if (qm && method === 'POST') return await handleQuestionnaireReview(req, res, decodeURIComponent(qm[1]));
   if (p === '/api/login' && method === 'POST') return await handleLogin(req, res);
   if (p === '/api/logout' && method === 'POST') return await handleLogout(req, res);
   if (p === '/api/account/password' && method === 'POST') return await handlePassword(req, res);

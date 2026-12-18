@@ -249,7 +249,7 @@ function tabBtnHtml(value, label, count) {
   return '<button type="button" class="side-tab' + (activeTab === value ? ' is-active' : '') + '" data-tab="' + value + '">' + label + ' <span class="tab-n">' + count + '</span></button>';
 }
 function adminTabsHtml() {
-  return tabBtnHtml('queue', '待我处理', queueCount()) + tabBtnHtml('all', '全部事项', server.items.length) + tabBtnHtml('accounts', '账号', server.users.length);
+  return tabBtnHtml('queue', '待我处理', queueCount()) + tabBtnHtml('all', '全部事项', server.items.length) + tabBtnHtml('accounts', '账号', server.users.length) + '<a class="side-tab" href="/questionnaire.html#review" target="_blank" rel="noopener" style="text-decoration:none" title="查看新人问卷并审核">新人问卷 ↗</a>';
 }
 
 function renderAccounts() {

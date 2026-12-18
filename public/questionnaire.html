@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>新人问卷 · 东北小巴黎规划台</title>
+<meta name="description" content="东北小巴黎新人问卷：慢慢来，选你喜欢的就好。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2324473a'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23f6d981'%3E%E2%9C%A6%3C/text%3E%3C/svg%3E">
+<style>
+:root{--bg:#f5eedf;--paper:#fffaf0;--ink:#253b30;--ink2:#43584b;--muted:#7b897d;--line:#e2d8c1;--accent:#d9863d;--green:#68977b;--deep:#24473a;--yellow:#f3c56f;--lilac:#d9c8ed;--shadow:0 14px 40px rgba(55,60,30,.07)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif;background:var(--bg);color:var(--ink);line-height:1.75;-webkit-font-smoothing:antialiased;background-image:radial-gradient(circle at 12% 6%,rgba(243,197,111,.22),transparent 27%),radial-gradient(circle at 86% 18%,rgba(104,151,123,.15),transparent 25%),radial-gradient(#d9ceb9 .8px,transparent .8px);background-size:auto,auto,19px 19px;background-attachment:fixed}
+a{color:inherit;text-decoration:none}
+button,input,textarea{font:inherit}
+button{cursor:pointer}
+.top{max-width:1000px;margin:0 auto;padding:22px 22px 12px;display:flex;justify-content:space-between;align-items:center;gap:16px}
+.brand{display:flex;gap:12px;align-items:center;min-width:0}
+.logo{width:40px;height:40px;flex:0 0 auto;display:grid;place-items:center;border-radius:13px;background:var(--deep);color:#f7d887;font-size:21px;box-shadow:3px 3px 0 #d6bc8e}
+.brand b{display:block;font-size:15px;letter-spacing:.04em;line-height:1.4}
+.brand small{display:block;font-family:Consolas,ui-monospace,monospace;font-size:9px;letter-spacing:.16em;color:#8a7b63;line-height:1.6}
+.back{font-size:12px;border:1px solid rgba(36,71,58,.25);padding:8px 14px;border-radius:999px;background:#fffaf0;white-space:nowrap;transition:.15s}
+.back:hover{background:#fff;border-color:rgba(36,71,58,.45);transform:translateY(-1px)}
+.page{max-width:860px;margin:0 auto;padding:10px 22px 70px}
+.hero{position:relative;overflow:hidden;border:1px solid #e6d9bf;border-radius:28px;padding:34px 34px 26px;background:linear-gradient(135deg,#fffdf7 0%,#f8efdb 58%,#f1e8d1 100%);box-shadow:var(--shadow)}
+.hero::after{content:"";position:absolute;right:-66px;bottom:-98px;width:250px;height:250px;border-radius:50%;background:radial-gradient(circle at 36% 35%,#f6d98e 0%,#edbd62 62%,transparent 64%);opacity:.55}
+.hero>*{position:relative;z-index:1}
+.sticker{position:absolute;z-index:2;right:28px;top:28px;transform:rotate(4deg);background:var(--yellow);border:1px solid #d39f45;border-radius:8px;padding:7px 11px;font-family:Consolas,ui-monospace,monospace;font-size:9px;line-height:1.45;letter-spacing:.13em;text-align:center;color:#5c4217;box-shadow:2px 3px 0 rgba(126,90,27,.22)}
+.eyebrow{margin:0;font-family:Consolas,ui-monospace,monospace;font-size:10.5px;letter-spacing:.16em;color:#987848;text-transform:uppercase}
+.eyebrow span{letter-spacing:.06em;font-family:inherit;color:#897666}
+.hero h1{font-family:"Songti SC","Noto Serif SC","Source Han Serif SC",Georgia,serif;font-size:clamp(34px,6vw,52px);line-height:1.25;letter-spacing:.04em;margin:15px 0 16px;font-weight:700}
+.hero h1 em{font-style:normal;color:var(--accent);text-decoration:underline;text-decoration-color:rgba(217,134,61,.3);text-underline-offset:6px;text-decoration-thickness:3px}
+.lead{font-size:13.5px;line-height:1.95;color:var(--ink2);max-width:570px;margin:0}
+.meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:19px}
+.meta span{font-size:11px;color:#5e7364;border:1px solid #d7e1d3;background:rgba(255,255,255,.62);border-radius:999px;padding:3px 11px}
+.rules-strip{display:flex;flex-wrap:wrap;gap:8px 20px;margin:16px 4px 18px;font-size:11.5px;color:#7c8a7c}
+.rules-strip span{display:inline-flex;align-items:center;gap:6px}
+.rules-strip b{color:#3d6953;background:#e8f0e6;border-radius:6px;padding:1px 7px;font-weight:600;font-size:10.5px}
+.q-card{background:#fffdf8;border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);overflow:hidden}
+.q{padding:27px 30px;border-bottom:1px dashed #e2d8c1;transition:background .15s}
+.q:last-of-type{border-bottom:0}
+.q-head{display:flex;gap:13px;align-items:flex-start}
+.q-num{flex:0 0 auto;width:36px;height:36px;display:grid;place-items:center;border-radius:12px;background:#f1e5ca;color:#876f47;font-family:Consolas,ui-monospace,monospace;font-size:12px;font-weight:700;margin-top:2px}
+.q h2{font-size:20px;line-height:1.45;margin:0;font-weight:700;letter-spacing:.01em}
+.q-titleline{display:flex;flex-wrap:wrap;gap:5px 9px;align-items:center}
+.q-type{font-size:10px;font-weight:700;color:#5c7b65;background:#e8f0e8;border:1px solid #c9dccd;border-radius:999px;padding:2px 9px;letter-spacing:.04em;white-space:nowrap}
+.q-type.req{color:#90612c;background:#fbf0d8;border-color:#ead2a6}
+.q-sub{margin:5px 0 14px;font-size:12.5px;line-height:1.7;color:var(--muted);padding-left:49px}
+.q-body{padding-left:49px}
+.q.has-error{background:#fff9f3}
+.q.has-error .q-num{background:#f6d1bf;color:#8d492d}
+.opt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.opt{position:relative;display:flex;align-items:flex-start;gap:9px;padding:11px 13px;border:1px solid #e2d9c4;border-radius:13px;background:#fffdf9;cursor:pointer;font-size:13.5px;line-height:1.55;color:#34483d;transition:border-color .12s,background .12s,transform .12s}
+.opt:hover{border-color:#b9cdb8;background:#fbfdf7;transform:translateY(-1px)}
+.opt input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.mark{flex:0 0 auto;width:19px;height:19px;margin-top:2px;border:2px solid #b3c0ad;border-radius:6px;display:grid;place-items:center;background:#fff;color:transparent;font-size:12px;font-weight:700;line-height:1}
+.opt input[type=radio]+.mark{border-radius:50%}
+.opt input:checked+.mark{background:var(--green);border-color:#4f7f63}
+.opt input[type=checkbox]:checked+.mark::after{content:"✓"}
+.opt input[type=radio]:checked+.mark::after{content:"";width:7px;height:7px;border-radius:50%;background:#fff}
+.opt:has(input:checked){background:#f3faf2;border-color:#7ba98a;box-shadow:0 0 0 2px rgba(104,151,123,.13)}
+.opt:has(input:focus-visible){outline:2px solid #7ba98a;outline-offset:2px}
+.opt-grid.cols-1{grid-template-columns:1fr}
+.yesno .opt{padding:15px 16px;align-items:center}
+.yesno .opt b{display:block;font-size:19px;line-height:1.3;letter-spacing:.06em}
+.yesno .opt small{display:block;font-size:11.5px;color:#6f7d6e;margin-top:2px}
+.fill-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;font-size:11.5px;color:#8b7e68}
+.fill-line span{flex:0 0 auto}
+.fill-line input,.fill-line textarea{flex:1 1 220px;min-width:0}
+.text-input,.fill-line input,.fill-line textarea{width:100%;border:1px solid #d9cfb9;border-radius:11px;background:#fffdf8;padding:10px 12px;color:var(--ink);font-size:13.5px;outline:none;min-height:42px;line-height:1.6;transition:border-color .12s,box-shadow .12s}
+.fill-line textarea{resize:vertical;min-height:64px}
+.text-input:focus,.fill-line input:focus,.fill-line textarea:focus{border-color:#7ba98a;box-shadow:0 0 0 3px rgba(104,151,123,.16)}
+#gameId{max-width:430px;font-family:Consolas,ui-monospace,monospace;letter-spacing:.03em}
+.helper{font-size:11px;color:#9b8d79;margin:8px 0 0}
+.submit-area{padding:22px 30px 27px;background:linear-gradient(180deg,rgba(247,241,224,.45),rgba(244,238,219,.85))}
+.submit-row{display:flex;align-items:center;gap:15px;flex-wrap:wrap}
+.submit-btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border:1px solid #18352b;border-radius:14px;padding:14px 23px;background:var(--deep);color:#fff8e8;font-size:14px;font-weight:700;letter-spacing:.03em;box-shadow:0 4px 0 #b2c0ae;transition:transform .12s,background .12s}
+.submit-btn:hover{background:#2f5b49;transform:translateY(-1px)}
+.submit-btn:active{transform:translateY(2px);box-shadow:0 2px 0 #b2c0ae}
+.submit-btn:disabled{opacity:.6;cursor:default;transform:none}
+.submit-note{font-size:11.5px;color:#8b7e68}
+.form-msg{margin:0 0 14px;border-radius:12px;padding:10px 14px;font-size:12.5px;line-height:1.7;background:#fbe9dc;border:1px solid #efc4ab;color:#934d33}
+.done{background:#fffdf7;border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);padding:48px 30px 40px;text-align:center}
+.done-stamp{width:64px;height:64px;margin:0 auto 16px;border-radius:50%;display:grid;place-items:center;background:#68977b;color:#fff6e5;font-size:30px;box-shadow:4px 4px 0 #cfdfca}
+.done h2{font-family:"Songti SC","Noto Serif SC",Georgia,serif;font-size:29px;margin:8px 0 12px;font-weight:700;letter-spacing:.03em}
+.done p{color:#5d6d61;font-size:13px;max-width:490px;margin:0 auto 21px;line-height:1.9}
+.done-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.btn-soft{display:inline-flex;align-items:center;justify-content:center;border:1px solid #cdd8c9;background:#fffdf8;border-radius:13px;padding:12px 20px;color:#365447;font-size:13px;font-weight:600;transition:.12s}
+.btn-soft:hover{background:#f4f8f1;border-color:#9bb6a0}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid #e1d6c0;margin-top:30px;padding-top:18px;font-size:11.5px;color:#8d7f6a}
+.review-toggle{border:0;background:none;padding:0;color:#6d8c77;font-size:11.5px;text-decoration:underline;text-underline-offset:4px}
+.review-toggle:hover{color:#365d4a}
+.review-zone{margin-top:26px;border:1px solid #dcd0b7;border-radius:24px;padding:26px 28px;background:#f3ebdb;box-shadow:var(--shadow)}
+.rv-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.rv-head h2{font-family:"Songti SC","Noto Serif SC",Georgia,serif;font-size:25px;margin:3px 0 0;letter-spacing:.02em}
+.rv-close{border:1px solid #cfc1a7;border-radius:999px;background:#fffaf0;padding:5px 13px;font-size:11px;color:#6e6655}
+.rv-desc{font-size:11.5px;color:#817761;line-height:1.8;margin:0 0 14px}
+.rv-msg{font-size:12px;color:#6c6250;background:rgba(255,252,242,.75);border:1px dashed #d3c6ac;border-radius:12px;padding:11px 14px;line-height:1.8}
+.rv-msg a{text-decoration:underline;color:#3f7057}
+.rv-filters{display:flex;gap:7px;flex-wrap:wrap;margin:15px 0 13px}
+.rv-filter{border:1px solid #d6c9b0;background:#fcf7eb;border-radius:999px;padding:5px 12px;font-size:11px;color:#6f6756}
+.rv-filter.is-active{background:var(--deep);border-color:var(--deep);color:#fff8e8}
+.rv-card{background:#fffdf8;border:1px solid #e1d5c0;border-radius:16px;padding:17px 18px;margin:11px 0}
+.rv-top{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.rv-id{font-size:18px;font-family:Consolas,ui-monospace,monospace;letter-spacing:.02em;color:#304a3d}
+.rv-badge{display:inline-block;margin-left:8px;font-size:10px;padding:2px 8px;border-radius:999px;vertical-align:2px;background:#f1e2bf;color:#7c5b2a}
+.rv-badge.approved{background:#dcecd9;color:#35664a}
+.rv-badge.chat{background:#e9def5;color:#66518c}
+.rv-top time{font-family:Consolas,ui-monospace,monospace;font-size:10px;color:#9a8d78}
+.rv-row{display:grid;grid-template-columns:98px minmax(0,1fr);gap:10px;border-top:1px dashed #e8dec8;padding:10px 0 0;margin-top:10px;font-size:12.5px;line-height:1.75}
+.rv-row .rk{font-size:11px;color:#8b7e68;font-family:Consolas,ui-monospace,monospace;letter-spacing:.03em}
+.rv-row p{margin:0;color:#42584a}
+.rv-extra{display:block;color:#8e7d66;font-size:11.5px;margin-top:2px}
+.rv-note{width:100%;box-sizing:border-box;border:1px solid #d9cfb9;border-radius:10px;background:#fffdf8;padding:8px 10px;font-size:12px;resize:vertical;min-height:38px;color:var(--ink);margin-top:12px}
+.rv-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px;align-items:center}
+.rv-btn{border:1px solid #cfd9cb;border-radius:9px;background:#f8fbf5;padding:5px 13px;font-size:11.5px;color:#42604f}
+.rv-btn:hover{background:#edf5e9;border-color:#9bb6a0}
+.rv-btn.ok{border-color:#9bbb9f;background:#e7f1e4;color:#326046;font-weight:700}
+.rv-btn.chat{border-color:#d4c3e6;background:#eee6f7;color:#60487b}
+.rv-btn.is-current{box-shadow:0 0 0 2px rgba(104,151,123,.25);font-weight:700}
+.rv-btn:disabled{opacity:.55;cursor:default}
+@media(max-width:680px){
+  .top{padding:16px 14px 6px}
+  .page{padding:8px 13px 46px}
+  .brand small{display:none}
+  .logo{width:35px;height:35px}
+  .hero{padding:23px 18px 20px;border-radius:22px}
+  .sticker{position:static;display:inline-block;transform:rotate(-2deg);margin-bottom:12px}
+  .hero h1{margin-top:11px}
+  .lead{font-size:12.5px}
+  .rules-strip{gap:6px 10px;margin:15px 2px 14px;font-size:11px}
+  .q{padding:21px 15px}
+  .q-head{gap:9px}
+  .q-num{width:31px;height:31px;font-size:11px;border-radius:10px}
+  .q h2{font-size:18px}
+  .q-sub{padding-left:40px;font-size:12px}
+  .q-body{padding-left:0}
+  .opt-grid{grid-template-columns:1fr}
+  .opt{padding:11px 12px}
+  .submit-area{padding:18px 15px 22px}
+  .submit-btn{width:100%}
+  .submit-note{width:100%;text-align:center}
+  .done{padding:34px 18px 30px}
+  .done h2{font-size:24px}
+  .foot{margin-top:22px}
+  .review-zone{padding:19px 14px;border-radius:20px}
+  .rv-row{grid-template-columns:1fr;gap:2px;margin-top:9px}
+  .rv-row .rk{font-family:inherit;font-size:11px}
+  .rv-actions .rv-btn{flex:1 1 86px;min-height:36px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/" aria-label="东北小巴黎规划台首页">
+    <span class="logo" aria-hidden="true">✦</span>
+    <span><b>东北小巴黎规划台</b><small>NEW FRIEND · ENTRY NOTES</small></span>
+  </a>
+  <a class="back" href="/">回规划台 ↗</a>
+</header>
+
+<main class="page">
+  <section class="hero" aria-labelledby="pageTitle">
+    <div class="sticker" aria-hidden="true">NEW FRIEND<br>CHECK-IN</div>
+    <p class="eyebrow">入场问卷 · <span>慢慢来，不赶时间</span></p>
+    <h1 id="pageTitle">先认识一下，<br><em>再一起玩。</em></h1>
+    <p class="lead">这不是考试，也没有标准答案。喜欢什么、想试试什么，照实选就好；拿不准的，选“都可以”也没问题。填完管理员会来看看，帮你在聚落里找个舒服的位置。</p>
+    <div class="meta"><span>约 3 分钟</span><span>不用登录</span><span>答案只给管理员看</span></div>
+  </section>
+
+  <div class="rules-strip" aria-label="问卷小约定">
+    <span><b>随心选</b>没有对错</span>
+    <span><b>不公开</b>只有管理员会看到</span>
+    <span><b>没关系</b>选“否”或“没想好”也可以</span>
+  </div>
+
+  <form id="qForm" class="q-card" novalidate>
+    <div id="formMsg" class="form-msg" role="alert" hidden style="margin:20px 30px 0"></div>
+
+    <section class="q" data-q="gameId">
+      <div class="q-head"><span class="q-num">00</span><div><div class="q-titleline"><h2>你的游戏 ID</h2><span class="q-type req">填空 · 必填</span></div><p class="q-sub">就是进游戏时，大家叫你的那个名字。</p></div></div>
+      <div class="q-body">
+        <input id="gameId" class="text-input" name="gameId" type="text" maxlength="24" autocomplete="off" spellcheck="false" placeholder="比如：xiaobai_233">
+        <p class="helper">2–24 个字符，可以用中英文、数字、下划线、点或连字符。</p>
+      </div>
+    </section>
+
+    <section class="q" data-q="likes">
+      <div class="q-head"><span class="q-num">01</span><div><div class="q-titleline"><h2>你在游戏里喜欢做什么？</h2><span class="q-type">多选</span></div><p class="q-sub">可以多选，全选也行。喜欢的事，不分大小。</p></div></div>
+      <div class="q-body">
+        <div class="opt-grid">
+          <label class="opt"><input type="checkbox" name="likes" value="盖房子 / 搭建筑"><span class="mark"></span><span>盖房子 / 搭建筑</span></label>
+          <label class="opt"><input type="checkbox" name="likes" value="种地 / 养殖"><span class="mark"></span><span>种地 / 养殖</span></label>
+          <label class="opt"><input type="checkbox" name="likes" value="挖矿 / 囤物资"><span class="mark"></span><span>挖矿 / 囤物资</span></label>
+          <label class="opt"><input type="checkbox" name="likes" value="跑图 / 探险"><span class="mark"></span><span>跑图 / 探险</span></label>
+          <label class="opt"><input type="checkbox" name="likes" value="做买卖 / 攒钱"><span class="mark"></span><span>做买卖 / 攒钱</span></label>
+          <label class="opt"><input type="checkbox" name="likes" value="红石 / 做装置"><span class="mark"></span><span>红石 / 做装置</span></label>
+          <label class="opt"><input type="checkbox" name="likes" value="张罗活动 / 交朋友"><span class="mark"></span><span>张罗活动 / 交朋友</span></label>
+          <label class="opt"><input type="checkbox" name="likes" value="当后勤 / 帮把手"><span class="mark"></span><span>当后勤 / 帮把手</span></label>
+          <label class="opt"><input type="checkbox" name="likes" value="打架 / PvP"><span class="mark"></span><span>打架 / PvP</span></label>
+          <label class="opt"><input type="checkbox" name="likes" value="其他，我自己说"><span class="mark"></span><span>其他，我自己说</span></label>
+        </div>
+        <div class="fill-line"><span>还有别的？</span><input id="likesOther" type="text" maxlength="100" placeholder="随手补一句（可留空）"></div>
+      </div>
+    </section>
+
+    <section class="q" data-q="roles">
+      <div class="q-head"><span class="q-num">02</span><div><div class="q-titleline"><h2>想在一个组织里胜任什么样的角色？</h2><span class="q-type">多选</span></div><p class="q-sub">可以多选。现在还不会也没关系，想试试就勾上。</p></div></div>
+      <div class="q-body">
+        <div class="opt-grid">
+          <label class="opt"><input type="checkbox" name="roles" value="规划师：画图、定方向"><span class="mark"></span><span>规划师：画图、定方向</span></label>
+          <label class="opt"><input type="checkbox" name="roles" value="建造师：动手盖起来"><span class="mark"></span><span>建造师：动手盖起来</span></label>
+          <label class="opt"><input type="checkbox" name="roles" value="资源管家：种田、挖矿"><span class="mark"></span><span>资源管家：种田、挖矿</span></label>
+          <label class="opt"><input type="checkbox" name="roles" value="外交官：对外联络"><span class="mark"></span><span>外交官：对外联络</span></label>
+          <label class="opt"><input type="checkbox" name="roles" value="活动策划：张罗大家玩"><span class="mark"></span><span>活动策划：张罗大家玩</span></label>
+          <label class="opt"><input type="checkbox" name="roles" value="账房先生：记账、算分红"><span class="mark"></span><span>账房先生：记账、算分红</span></label>
+          <label class="opt"><input type="checkbox" name="roles" value="秩序维护：定规矩、评理"><span class="mark"></span><span>秩序维护：定规矩、评理</span></label>
+          <label class="opt"><input type="checkbox" name="roles" value="新人导师：带带新朋友"><span class="mark"></span><span>新人导师：带带新朋友</span></label>
+          <label class="opt"><input type="checkbox" name="roles" value="探索者：去外面找新地方"><span class="mark"></span><span>探索者：去外面找新地方</span></label>
+          <label class="opt"><input type="checkbox" name="roles" value="我还没想好，先当吉祥物"><span class="mark"></span><span>我还没想好，先当吉祥物</span></label>
+        </div>
+        <div class="fill-line"><span>还有别的？</span><input id="rolesOther" type="text" maxlength="100" placeholder="比如：会修红石 / 会拍照（可留空）"></div>
+      </div>
+    </section>
+
+    <section class="q" data-q="civ">
+      <div class="q-head"><span class="q-num">03</span><div><div class="q-titleline"><h2>之前有没有玩过文明模拟？喜欢或希望它是什么样的？</h2><span class="q-type">选一个，可补充</span></div><p class="q-sub">选最接近的一项就好；下面还可以补一句自己的小愿望。</p></div></div>
+      <div class="q-body">
+        <div class="opt-grid cols-1">
+          <label class="opt"><input type="radio" name="civ" value="没玩过，但有点好奇"><span class="mark"></span><span>没玩过，但有点好奇</span></label>
+          <label class="opt"><input type="radio" name="civ" value="玩过一点，还在摸索"><span class="mark"></span><span>玩过一点，还在摸索</span></label>
+          <label class="opt"><input type="radio" name="civ" value="玩过，喜欢慢慢把小聚落养大"><span class="mark"></span><span>玩过，喜欢慢慢把小聚落养大</span></label>
+          <label class="opt"><input type="radio" name="civ" value="玩过，喜欢热热闹闹一起协作"><span class="mark"></span><span>玩过，喜欢热热闹闹一起协作</span></label>
+          <label class="opt"><input type="radio" name="civ" value="玩过，喜欢研究规则、分工和经营"><span class="mark"></span><span>玩过，喜欢研究规则、分工和经营</span></label>
+          <label class="opt"><input type="radio" name="civ" value="玩过，更喜欢自由自在"><span class="mark"></span><span>玩过，更喜欢自由自在</span></label>
+          <label class="opt"><input type="radio" name="civ" value="其他，我自己说"><span class="mark"></span><span>其他，我自己说</span></label>
+        </div>
+        <div class="fill-line"><span>想补充？</span><textarea id="civExtra" maxlength="240" rows="2" placeholder="比如：最喜欢的文明模拟瞬间，或者你希望这里变成什么样（可留空）"></textarea></div>
+      </div>
+    </section>
+
+    <section class="q" data-q="social">
+      <div class="q-head"><span class="q-num">04</span><div><div class="q-titleline"><h2>喜欢什么样的相处方式？</h2><span class="q-type">单选</span></div><p class="q-sub">平时更习惯怎么和大家待在一起？选一个最像你的。</p></div></div>
+      <div class="q-body">
+        <div class="opt-grid cols-1">
+          <label class="opt"><input type="radio" name="social" value="慢慢熟起来，先互相打个招呼"><span class="mark"></span><span>慢慢熟起来，先互相打个招呼</span></label>
+          <label class="opt"><input type="radio" name="social" value="热热闹闹的，随时能搭上话"><span class="mark"></span><span>热热闹闹的，随时能搭上话</span></label>
+          <label class="opt"><input type="radio" name="social" value="各忙各的，需要时互相搭把手"><span class="mark"></span><span>各忙各的，需要时互相搭把手</span></label>
+          <label class="opt"><input type="radio" name="social" value="先把规矩说清楚，按约定来"><span class="mark"></span><span>先把规矩说清楚，按约定来</span></label>
+          <label class="opt"><input type="radio" name="social" value="随缘，碰到就聊两句"><span class="mark"></span><span>随缘，碰到就聊两句</span></label>
+          <label class="opt"><input type="radio" name="social" value="其他，我自己说"><span class="mark"></span><span>其他，我自己说</span></label>
+        </div>
+        <div class="fill-line"><span>相处小备注</span><input id="socialExtra" type="text" maxlength="160" placeholder="比如：上线时间比较晚 / 喜欢安静地种田（可留空）"></div>
+      </div>
+    </section>
+
+    <section class="q" data-q="pvp">
+      <div class="q-head"><span class="q-num">05</span><div><div class="q-titleline"><h2>更喜欢 PvP 一点，还是 PvE 一点？</h2><span class="q-type">单选</span></div><p class="q-sub">选更接近你的那个就好，没有标准答案。</p></div></div>
+      <div class="q-body">
+        <div class="opt-grid">
+          <label class="opt"><input type="radio" name="pvp" value="偏 PvE 一点：一起盖、一起过日子"><span class="mark"></span><span>偏 PvE 一点：一起盖、一起过日子</span></label>
+          <label class="opt"><input type="radio" name="pvp" value="偏 PvP 一点：有输有赢才带劲"><span class="mark"></span><span>偏 PvP 一点：有输有赢才带劲</span></label>
+          <label class="opt"><input type="radio" name="pvp" value="都可以，看伙伴和当时的氛围"><span class="mark"></span><span>都可以，看伙伴和当时的氛围</span></label>
+          <label class="opt"><input type="radio" name="pvp" value="随大流，大家选什么我都可以"><span class="mark"></span><span>随大流，大家选什么我都可以</span></label>
+        </div>
+      </div>
+    </section>
+
+    <section class="q" data-q="rules">
+      <div class="q-head"><span class="q-num">06</span><div><div class="q-titleline"><h2>是否会遵循组织的一些规则和守则？</h2><span class="q-type">是 / 否</span></div><p class="q-sub">诚实选就好。选“否”也没关系，我们还是可以坐下来聊聊。</p></div></div>
+      <div class="q-body">
+        <div class="opt-grid yesno">
+          <label class="opt"><input type="radio" name="rules" value="是，愿意一起守规矩"><span class="mark"></span><span><b>是</b><small>愿意一起守规矩</small></span></label>
+          <label class="opt"><input type="radio" name="rules" value="否，我还想再想想"><span class="mark"></span><span><b>否</b><small>我还想再想想</small></span></label>
+        </div>
+      </div>
+    </section>
+
+    <div class="submit-area">
+      <div class="submit-row">
+        <button class="submit-btn" id="submitBtn" type="submit">交卷啦，给管理员看看 <span aria-hidden="true">→</span></button>
+        <span class="submit-note">不用完美，真实一点就好。</span>
+      </div>
+    </div>
+  </form>
+
+  <section id="doneView" class="done" hidden>
+    <div class="done-stamp" aria-hidden="true">✓</div>
+    <p class="eyebrow">RECEIVED · 已收到</p>
+    <h2>收到啦，谢谢你认真回答！</h2>
+    <p>管理员会翻一翻你的问卷，过一阵会来找你。接下来可以在聚落里随便逛逛，看看大家在忙什么；也可以先回规划台看看地图。</p>
+    <div class="done-actions">
+      <a class="submit-btn" href="/">回规划台</a>
+      <button class="btn-soft" id="againBtn" type="button">再填一份</button>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>东北小巴黎规划台 · 新人问卷 · 答案只给管理员看</span>
+    <button class="review-toggle" id="openReview" type="button">管理员看这里 · 审核答卷 →</button>
+  </footer>
+
+  <section id="reviewZone" class="review-zone" aria-labelledby="rvTitle" hidden>
+    <div class="rv-head">
+      <div><p class="eyebrow">ADMIN · REVIEW DESK</p><h2 id="rvTitle">新人问卷审核</h2></div>
+      <button class="rv-close" id="closeReview" type="button">收起</button>
+    </div>
+    <p class="rv-desc">这里只有管理员能看到。看过之后可以标记「通过」或「先聊聊」；账号仍去规划台的「账号」里统一开通。</p>
+    <div id="rvMsg" class="rv-msg" role="status">管理员看这里。</div>
+    <div id="rvFilters" class="rv-filters" hidden></div>
+    <div id="rvList"></div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $("qForm"), done = $("doneView"), msg = $("formMsg");
+  var reviewZone = $("reviewZone");
+  var rv = { items: [], counts: {}, filter: "all", loaded: false };
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function chosen(name) {
+    var out = [];
+    var els = form.querySelectorAll('input[name="' + name + '"]:checked');
+    for (var i = 0; i < els.length; i++) out.push(els[i].value);
+    return out;
+  }
+  function clearErrors() {
+    var qs = form.querySelectorAll(".q.has-error");
+    for (var i = 0; i < qs.length; i++) qs[i].classList.remove("has-error");
+    msg.hidden = true; msg.textContent = "";
+  }
+  function fail(key, text) {
+    var q = form.querySelector('.q[data-q="' + key + '"]');
+    if (q) { q.classList.add("has-error"); try { q.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {} }
+    msg.textContent = text; msg.hidden = false;
+    return false;
+  }
+  function validate() {
+    clearErrors();
+    var gid = $("gameId").value.trim();
+    if (!gid) return fail("gameId", "第 00 题：先告诉我你的游戏 ID 吧。");
+    if (gid.length < 2 || gid.length > 24 || !/^[\p{L}\p{N}_.-]+$/u.test(gid)) return fail("gameId", "第 00 题：游戏 ID 要 2–24 个字符，可以用中英文、数字、下划线、点或连字符。");
+    if (!chosen("likes").length) return fail("likes", "第 01 题：至少选一个你在游戏里喜欢做的事（可以多选）。");
+    if (!chosen("roles").length) return fail("roles", "第 02 题：至少选一个想尝试的角色（可以多选）；还没想好也可以选「先当吉祥物」。");
+    if (!chosen("civ").length) return fail("civ", "第 03 题：选一个最接近你的文明模拟想法吧。");
+    if (!chosen("social").length) return fail("social", "第 04 题：选一个你喜欢的相处方式吧。");
+    if (!chosen("pvp").length) return fail("pvp", "第 05 题：告诉我你更偏 PvP 还是 PvE 一点？");
+    if (!chosen("rules").length) return fail("rules", "第 06 题：选「是」或「否」都可以，诚实就好。");
+    return true;
+  }
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (!validate()) return;
+    var btn = $("submitBtn");
+    btn.disabled = true;
+    var original = btn.textContent;
+    btn.textContent = "正在交卷…";
+    var payload = {
+      gameId: $("gameId").value.trim(),
+      answers: {
+        likes: chosen("likes"), likesOther: $("likesOther").value.trim(),
+        roles: chosen("roles"), rolesOther: $("rolesOther").value.trim(),
+        civ: chosen("civ")[0], civExtra: $("civExtra").value.trim(),
+        social: chosen("social")[0], socialExtra: $("socialExtra").value.trim(),
+        pvp: chosen("pvp")[0], rules: chosen("rules")[0]
+      }
+    };
+    fetch("/api/questionnaires", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })
+      .then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); })
+      .then(function (x) {
+        if (!x.j || !x.j.ok) throw new Error((x.j && x.j.error) || "交卷没成功，再试一次吧");
+        form.hidden = true; done.hidden = false;
+        try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) { window.scrollTo(0, 0); }
+      })
+      .catch(function (err) { msg.textContent = err.message || "交卷没成功，再试一次吧"; msg.hidden = false; })
+      .then(function () { btn.disabled = false; btn.textContent = original; });
+  });
+
+  $("againBtn").addEventListener("click", function () {
+    form.reset(); clearErrors(); form.hidden = false; done.hidden = true;
+    try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {}
+  });
+
+  function statusLabel(s) { return s === "approved" ? "已通过" : s === "chat" ? "先聊聊" : "待看"; }
+  function fmtTime(iso) {
+    try { return new Date(iso).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }); }
+    catch (e) { return String(iso || ""); }
+  }
+  function answerRows(a) {
+    if (!a) return "";
+    var ex = function (t) { return t ? '<span class="rv-extra">补充：' + esc(t) + "</span>" : ""; };
+    return "" +
+      '<div class="rv-row"><span class="rk">喜欢做的事</span><p>' + esc((a.likes || []).join("、")) + ex(a.likesOther) + "</p></div>" +
+      '<div class="rv-row"><span class="rk">想尝试的角色</span><p>' + esc((a.roles || []).join("、")) + ex(a.rolesOther) + "</p></div>" +
+      '<div class="rv-row"><span class="rk">文明模拟</span><p>' + esc(a.civ || "") + ex(a.civExtra) + "</p></div>" +
+      '<div class="rv-row"><span class="rk">相处方式</span><p>' + esc(a.social || "") + ex(a.socialExtra) + "</p></div>" +
+      '<div class="rv-row"><span class="rk">PvP / PvE</span><p>' + esc(a.pvp || "") + "</p></div>" +
+      '<div class="rv-row"><span class="rk">守则</span><p>' + esc(a.rules || "") + "</p></div>";
+  }
+  function cardHtml(it) {
+    var status = it.status || "pending";
+    var st = it.status || "pending";
+    return '<article class="review-card rv-card" data-rid="' + esc(it.id) + '">' +
+      '<div class="rv-top"><div><b class="rv-id">' + esc(it.gameId) + '</b><span class="rv-badge ' + esc(status) + '">' + esc(statusLabel(status)) + '</span></div><time>' + esc(fmtTime(it.createdAt)) + '</time></div>' +
+      '<div class="rv-answers">' + answerRows(it.answers) + '</div>' +
+      '<textarea class="rv-note" maxlength="200" placeholder="留一句备注（可留空）">' + esc(it.reviewNote || "") + '</textarea>' +
+      '<div class="rv-actions">' +
+        '<button type="button" class="rv-btn ok' + (st === "approved" ? " is-current" : "") + '" data-rid="' + esc(it.id) + '" data-status="approved">通过</button>' +
+        '<button type="button" class="rv-btn chat' + (st === "chat" ? " is-current" : "") + '" data-rid="' + esc(it.id) + '" data-status="chat">先聊聊</button>' +
+        '<button type="button" class="rv-btn' + (st === "pending" ? " is-current" : "") + '" data-rid="' + esc(it.id) + '" data-status="pending">放回待看</button>' +
+      '</div></article>';
+  }
+  function renderFilters() {
+    var box = $("rvFilters");
+    var counts = rv.counts || {};
+    if (!rv.items.length) { box.hidden = true; return; }
+    box.hidden = false;
+    var views = [["all", "全部", counts.total || rv.items.length], ["pending", "待看", counts.pending || 0], ["approved", "已通过", counts.approved || 0], ["chat", "先聊聊", counts.chat || 0]];
+    box.innerHTML = views.map(function (v) {
+      return '<button type="button" class="rv-filter' + (rv.filter === v[0] ? " is-active" : "") + '" data-filter="' + v[0] + '">' + v[1] + ' <span>' + v[2] + '</span></button>';
+    }).join("");
+  }
+  function renderReviewList() {
+    var list = $("rvList");
+    if (!rv.items.length) { list.innerHTML = '<div class="rv-msg">还没有人交卷。等第一位新朋友来填吧。</div>'; return; }
+    var arr = rv.filter === "all" ? rv.items : rv.items.filter(function (x) { return (x.status || "pending") === rv.filter; });
+    list.innerHTML = arr.length ? arr.map(cardHtml).join("") : '<div class="rv-msg">这个分类里暂时没有问卷。</div>';
+  }
+  function showLocked(s) {
+    $("rvFilters").hidden = true; $("rvList").innerHTML = "";
+    $("rvMsg").innerHTML = '这里的答卷只给管理员看。请先在 <a href="/">规划台</a> 用管理员账号登录，然后再回到这个页面点「管理员看这里」。<br>' + (s === 403 ? '当前账号不是管理员。' : '');
+  }
+  function loadReview() {
+    $("rvMsg").textContent = "正在翻小本本…"; $("rvFilters").hidden = true; $("rvList").innerHTML = "";
+    fetch("/api/questionnaires", { cache: "no-store", credentials: "same-origin" })
+      .then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); })
+      .then(function (x) {
+        if (x.s === 401 || x.s === 403) { showLocked(x.s); return; }
+        if (!x.j || !x.j.ok) throw new Error((x.j && x.j.error) || "读不到问卷列表");
+        rv.items = x.j.items || []; rv.counts = x.j.counts || {}; rv.loaded = true;
+        $("rvMsg").textContent = "一共 " + rv.items.length + " 份问卷。慢慢看，不着急。";
+        renderFilters(); renderReviewList();
+      })
+      .catch(function (e) { $("rvMsg").textContent = "读取失败：" + (e.message || "请稍后再试"); });
+  }
+  function openReview() {
+    reviewZone.hidden = false;
+    try { history.replaceState(null, "", "#review"); } catch (e) {}
+    try { reviewZone.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
+    loadReview();
+  }
+  $("openReview").addEventListener("click", function (e) { e.preventDefault(); openReview(); });
+  $("closeReview").addEventListener("click", function () { reviewZone.hidden = true; try { history.replaceState(null, "", location.pathname); } catch (e) {} });
+  $("rvFilters").addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("[data-filter]") : null;
+    if (!b) return; rv.filter = b.getAttribute("data-filter"); renderFilters(); renderReviewList();
+  });
+  $("rvList").addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("button[data-status]") : null;
+    if (!b) return;
+    var card = b.closest(".review-card"); if (!card) return;
+    var id = b.getAttribute("data-rid"), status = b.getAttribute("data-status");
+    var note = (card.querySelector(".rv-note") || {}).value || "";
+    b.disabled = true;
+    fetch("/api/questionnaires/" + encodeURIComponent(id) + "/review", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: status, note: note.trim() })
+    }).then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); })
+      .then(function (x) {
+        if (!x.j || !x.j.ok) throw new Error((x.j && x.j.error) || "没记上，再试一次");
+        for (var i = 0; i < rv.items.length; i++) if (rv.items[i].id === x.j.item.id) rv.items[i] = x.j.item;
+        rv.counts = x.j.counts || rv.counts;
+        $("rvMsg").textContent = "记好啦：" + x.j.item.gameId + " → " + statusLabel(x.j.item.status);
+        renderFilters(); renderReviewList();
+      }).catch(function (err) { $("rvMsg").textContent = err.message || "没记上，再试一次"; b.disabled = false; });
+  });
+
+  if (location.hash === "#review") setTimeout(openReview, 0);
+})();
+</script>
+</body>
+</html>
